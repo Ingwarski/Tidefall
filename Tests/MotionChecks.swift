@@ -83,10 +83,39 @@ enum MotionChecks {
         }
     }
 
+    static func checkCoinLift(_ level: Level) {
+        var ride = Voyage(level: level)
+        ride.distance = 56 // First jump prompt, before takeoff.
+        let trail = ride.marks.filter { $0.kind == .coin }.prefix(Voyage.coinHeights.count)
+        precondition(trail.count == Voyage.coinHeights.count)
+        var reference: [Double]?
+        for (w, h) in [(844.0, 390.0), (1024, 768)] {
+            for boost in [0.0, 1.0] {
+                ride.boost = boost
+                let camera = Camera(run: ride, time: 2, title: false, tension: 0, quiet: false, w: w, h: h)
+                let heights = trail.map { mark -> Double in
+                    let z = mark.z - ride.distance
+                    let point = camera.project(mark.x, z)
+                    precondition(point.x == w / 2, "First trail must stay centered")
+                    return (point.y - camera.coinLift(mark) * camera.zoom / (9.6 + z)) / h
+                }
+                precondition(heights.allSatisfy { $0 < 0.55 }, "Jump coins should clear the rider's head")
+                precondition(heights[heights.count / 2] < heights[0], "Jump trail should rise to its crest")
+                if let reference {
+                    precondition(zip(heights, reference).allSatisfy { abs($0 - $1) < 0.001 },
+                                 "Aspect ratio and boost must preserve coin height")
+                } else {
+                    reference = heights
+                }
+            }
+        }
+    }
+
     @MainActor static func main() {
         precondition(Seascape.ocean != nil, "Motion checks require the Metal ocean pipeline")
         for level in Level.allCases {
             checkCenter(level)
+            checkCoinLift(level)
             for distance in [72.0, 627, 1183] {
                 let a = frame(distance,level)
                 precondition(a == frame(distance,level), "Repeated render changed while motion was frozen")
@@ -101,6 +130,6 @@ enum MotionChecks {
                 }
             }
         }
-        print("PASS centered camera, repeatable render, downward water flow and outward shore motion on both sides")
+        print("PASS centered camera, raised coin trails, repeatable render, downward water flow and outward shore motion on both sides")
     }
 }

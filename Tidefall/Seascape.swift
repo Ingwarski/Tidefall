@@ -408,6 +408,12 @@ struct Camera {
         colorComponents:[1,0.99,0.71,1, 1,0.79,0.12,1, 0.96,0.39,0.01,1],
         locations:[0,0.42,1], count:3)!
 
+    func coinLift(_ mark: Mark) -> Double {
+        // The rider scales with screen height. Cancel the horizontal field of view
+        // here so tablet framing and boost zoom preserve the same airborne arc.
+        (2.05 + 1.90 * mark.coinHeight) * h / zoom
+    }
+
     private func coin(_ c: CGContext, _ mark: Mark) {
         let phase = quiet ? 0 : time*3.5 + mark.z*0.2
         // The broken reflection anchors the airborne pickup to its spot on the water.
@@ -416,9 +422,8 @@ struct Camera {
             c.color(1,0.74,0.13,0.60-i*0.09)
             c.oval(0.12*sin(i+phase),0.16*i,0.46-i*0.06,0.052)
         }
-        let height = 0.65 + 1.17*mark.coinHeight
         c.saveGState()
-        c.translateBy(x:0,y:-height - 0.055*sin(phase))
+        c.translateBy(x:0,y:-coinLift(mark) - 0.055*sin(phase))
         c.scaleBy(x:0.76,y:0.76)
         for ring in 1...4 {
             let r = 0.54 + Double(ring)*0.14
