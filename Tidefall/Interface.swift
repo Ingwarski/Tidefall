@@ -318,14 +318,15 @@ struct TidefallView: View {
             return game.hasKeyboard ? "\(hazard)  ·  Press Space" : "\(hazard)  ·  Tap to jump"
         }
         // In a fast sequence, never leave the previous reward or impact
-        // covering the moment when the player should jump for the next stack.
+        // covering the moment when the player should jump for the next trail.
         if cue?.takeoff != true {
             if ride.impact > 0 { return ice ? "Ice hit · Speed lost" : "Reef hit · Speed lost" }
             if ride.coinFlash > 0 {
                 let coins = ride.lastCoins
-                let shelf = ride.clearedShelf ? Voyage.shelfBonus : 0
+                let shelf = ride.trailOverShelf ? Voyage.shelfBonus : 0
                 let reward = coins * Voyage.coinValue + shelf
-                let subject = (shelf > 0 ? "Shelf + " : "") + (coins == 1 ? "1 coin" : "\(coins) coins")
+                let pickup = coins == Voyage.coinHeights.count ? "Full trail" : "\(coins)/\(Voyage.coinHeights.count) coins"
+                let subject = (shelf > 0 ? "Shelf + " : "") + pickup
                 return "\(subject)  ·  +\(reward) amber"
             }
             if ride.clearance > 0 {
@@ -400,7 +401,7 @@ struct TidefallView: View {
                 VStack(alignment:.leading,spacing:compact ? 9 : 17) {
                     tip("play.fill", game.hasKeyboard ? "Hold Space. Release when the bar turns green." : "Hold to charge. Release when the bar turns green.")
                     tip("arrow.left.and.right", game.hasKeyboard ? "Steer with ← and → or A and D. Esc or P pauses." : "Drag sideways to steer. Lift to hold your line.")
-                    tip("circle.inset.filled","Jump for gold coins. Each earns \(Voyage.coinValue) amber for gear.")
+                    tip("circle.inset.filled","Jump along the gold trail. Each coin earns \(Voyage.coinValue) amber for gear.")
                     tip("chevron.up.2","Ride over turquoise currents to keep speed.")
                     if game.ride.level == .ice {
                         tip("snowflake",game.hasKeyboard ? "Jump shelves with Space, ↑ or W for \(Voyage.shelfBonus) amber." : "Tap or swipe up to jump shelves for \(Voyage.shelfBonus) amber.")

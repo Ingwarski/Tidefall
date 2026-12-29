@@ -6,13 +6,13 @@ Ride two 1,500-metre crossings on a prehistoric surfboard. Follow the amber trai
 
 ## Jump for gold coins
 
-The first stack sits straight ahead at **72 m** on both levels. Take the turquoise boost, then press **Space** or tap when the gold prompt appears. Aim to reach the top of your jump as the stack passes. Each stack has three coins. A low jump earns one or two, a high jump can earn all three, and staying on the surface earns none.
+Follow the five gold coins along the path of your jump. On both levels, launch straight ahead, cross the first turquoise boost, then press **Space** or tap at the gold prompt. The first trail runs from **64 m to 80 m**. Later trails follow the bends. You can steer in the air.
 
-Each coin adds **2 amber** to the balance you collect at the end of the ride. A perfect stack earns **6 amber**. The Lost Coast has 12 stacks (36 coins) and The Ice Passage has 15 (45 coins). A jump over an ice shelf can earn **11 amber** from the shelf and its coins together.
+Each coin adds **2 amber** as you pass it. A whole trail pays **10 amber**, or **15 amber** when you also clear an ice shelf. A late jump can still pick up the last few coins. Riding underneath earns no gold. The Lost Coast has 12 trails (60 coins) and The Ice Passage has 15 (75 coins).
 
-| The first stack | The gear shop |
+| The first trail | The gear shop |
 | --- | --- |
-| ![Gold jump prompt and three coins above the water](Preview/Coins.jpg) | ![Six upgrades with their current ranks and prices](Preview/Gear.jpg) |
+| ![Five coins rising and falling along the surfer’s path](Preview/Coins.jpg) | ![Six upgrades with their current ranks and prices](Preview/Gear.jpg) |
 
 ## Upgrade gear
 
@@ -77,9 +77,9 @@ The [iOS workflow](.github/workflows/ios.yml) is set up for public main-branch p
 
 On a Mac with current Swift command-line tools, run these scripts from the repository root.
 
-- `bash Tests/check.sh` exercises keyboard and touch controls, both courses, coin stacks at starting and maximum gear ranks, shelf timing and rewards, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
+- `bash Tests/check.sh` exercises keyboard and touch controls, both courses, sequential coin pickups at starting and maximum gear ranks, shelf timing and rewards, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
 - `bash Tests/motion.sh` checks the Metal renderer on a Mac with a GPU. It holds time still, changes distance and measures the direction of water and shoreline movement in all six regions.
-- `bash Tests/capture.sh` renders 31 screen states in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
+- `bash Tests/capture.sh` renders 36 screen states in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
 - `bash Tests/preview.sh` builds **Tidefall Preview.app** for the current Mac. Move any previous preview aside before rebuilding.
 
 The Mac preview uses the same SwiftUI game and Metal ocean as iOS. It compiles the bundled shader while the harbor is showing. Haptics are available on supported iOS hardware. The simulator and real hardware are still needed to qualify touch response, frame pacing, speaker mix and interruptions. The generated `.build` directory and local preview app are disposable after testing.

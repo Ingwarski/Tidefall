@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 @main
 enum Capture {
     @MainActor static func main() throws {
+        precondition(Seascape.ocean != nil, "Capture the same Metal ocean used for gameplay")
         let suite = "Tidefall.Frames.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName:suite)!
         defer { defaults.removePersistentDomain(forName:suite) }
@@ -39,6 +40,8 @@ enum Capture {
         s.ride.x = -2
         s.ride.boost = 0
         frame("Run")
+        s.ride.x = -Voyage.width
+        frame("LeftEdge",568,320)
         s.ride.distance = 94
         s.ride.x = 0
         s.ride.passed = Voyage.course.prefix(while:{$0.z<=94}).count
@@ -89,14 +92,15 @@ enum Capture {
         position(245,-4)
         precondition(s.ride.shelfAhead)
         frame("Shelf")
+        frame("NarrowShelf",568,320)
         let before = s.ride
         s.ride.speed = 38
         position(294,0)
         s.ride.clearance = 0.15
         s.ride.clearedShelf = true
-        s.ride.lastCoins = 3
+        s.ride.lastCoins = 5
         s.ride.coinFlash = 0.10
-        precondition(s.ride.coinCue(gear:s.book) == .jump)
+        precondition(s.ride.coinCue(gear:s.book) == .jumpLeft)
         frame("AfterShelf")
         s.ride = before
         position(627,2)
@@ -112,7 +116,7 @@ enum Capture {
         s.harbor()
         frame("IceRecord",568,320)
 
-        // Play a real launch through the first stack, then spend its reward.
+        // Play a real launch through the first trail, then spend its reward.
         s.select(.coast)
         var now = 500.0
         s.advance(to:now)
@@ -127,11 +131,17 @@ enum Capture {
         run(to:56)
         precondition(s.ride.coinCue(gear:s.book) == .jump)
         frame("Coins")
+        frame("CoinsTablet",1024,768,1)
+        frame("CoinsMini",568,320)
         s.leap()
         run(to:66)
+        precondition(s.ride.airCoins == 1)
         frame("Leap")
-        run(to:78)
+        run(to:73)
         precondition(s.ride.airCoins == 3)
+        frame("Apex")
+        run(to:82)
+        precondition(s.ride.airCoins == 5)
         frame("Collected")
         s.pause()
         s.bankRun()

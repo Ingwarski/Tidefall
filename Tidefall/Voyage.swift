@@ -67,30 +67,43 @@ enum Level: Int, CaseIterable, Codable {
 }
 
 struct Mark {
-    enum Kind { case amber, coins, current, reef, headland, shelf }
+    enum Kind { case amber, coin, current, reef, headland, shelf }
     let kind: Kind
     let x, z: Double
     let size: Double
-    init(_ kind: Kind, _ x: Double, _ z: Double, _ size: Double = 1) {
+    let coinIndex: Int
+    var coinHeight: Double { Voyage.coinHeights[coinIndex] }
+    var trailCenter: Double { z - Double(coinIndex - Voyage.coinHeights.count/2) * Voyage.coinSpacing }
+    init(_ kind: Kind, _ x: Double, _ z: Double, _ size: Double = 1, coinIndex: Int = 0) {
         self.kind = kind
         self.x = x
         self.z = z
         self.size = size
+        self.coinIndex = coinIndex
     }
 }
 
 struct Voyage {
     static let coinValue = 2
-    static let coinHeights = [0.55, 1.08, 1.52]
+    static let coinHeights = [0.40, 0.97, 1.36, 0.97, 0.40]
+    static let coinSpacing = 4.0
     static let goal = 1500.0
     static let shores = ["Fern Strait", "Thunder Arch", "Ember Reach"]
     static let width = 7.5
-    // Leave room to take the previous current and land before the next one.
-    // The first stack always meets a rider who launches down the centre.
+    // The first jump is straight. Later trails take a line between currents.
+    // Every coin has its own crossing plane in both physics and rendering.
+    private static func trail(_ list: inout [Mark], center: Double, x: Double, slope: Double) {
+        for i in coinHeights.indices {
+            let dz = Double(i - coinHeights.count/2) * coinSpacing
+            list.append(Mark(.coin, x + slope*dz, center + dz, coinIndex:i))
+        }
+    }
+
     private static func placeCoins(in list: inout [Mark], turn: Int, from: Double, to: Double) {
-        guard !turn.isMultiple(of: 2) else { return }
-        let x = turn == 1 ? 0 : from + min(4, max(-4, to-from))
-        list.append(Mark(.coins, x, Double(turn * 60 + (turn == 1 ? 12 : 17))))
+        guard !turn.isMultiple(of:2) else { return }
+        let slope = turn == 1 ? 0 : (to - from)/60
+        let center = turn == 1 ? 72.0 : Double(turn*60 + 17)
+        trail(&list,center:center,x:from + 27*slope,slope:slope)
     }
 
     static let course: [Mark] = {
@@ -136,7 +149,7 @@ struct Voyage {
             list.append(Mark(.current, lane, z+50))
             if shelf {
                 list.append(Mark(.shelf, 0, z+20, Voyage.width))
-                list.append(Mark(.coins, lane, z+20))
+                trail(&list,center:z+20,x:lane,slope:0)
                 list.append(Mark(.amber, lane, z+6))
                 list.append(Mark(.amber, lane, z+35))
             } else {
@@ -169,6 +182,9 @@ struct Voyage {
     var earned = 0, chain = 0, longest = 0, reefs = 0, passed = 0
     var airCoins = 0, lastCoins = 0
     var coinFlash = 0.0
+    private(set) var lastTrail: Double?
+    private(set) var lastShelf: Double?
+    var trailOverShelf: Bool { lastTrail != nil && lastShelf == lastTrail }
     var coinAmber: Int { airCoins * Self.coinValue }
     private(set) var jumping = false
     var shelvesCleared = 0
@@ -178,7 +194,14 @@ struct Voyage {
     var shore: String { level.shores[zone] }
     var nextShore: String { zone + 1 < level.shores.count ? level.shores[zone+1] : "Finish" }
     var metresToNext: Int { Int(ceil(Double(zone+1)*500 - distance)) }
-    // Suppress a takeoff cue while a boost pad is still between us and the stack.
+    // Aim the apex near the middle of the row. Leave time to take the last
+    // coin on descent, even when the player jumps the instant the cue appears.
+    private var takeoffLead: Double {
+        let halfLength = Double(Self.coinHeights.count/2) * Self.coinSpacing
+        return max(0.54 * (speed-1), min(0.67 * (speed-1), 0.92 * (speed-1.3) - halfLength))
+    }
+
+    // Suppress a takeoff cue while a boost pad is still between us and the trail.
     // A shelf carries its own jump cue, even when the coins are off to one side.
     enum CoinCue: Equatable {
         case approach(Int), left, right, jump, jumpLeft, jumpRight
@@ -191,9 +214,10 @@ struct Voyage {
             let ahead = mark.z - distance
             if ahead > min(64, speed*1.7) { break }
             if mark.kind == .current { beforeCurrent = true }
-            guard mark.kind == .coins else { continue }
-            if ahead < 0.20*speed { return nil }
-            let takeoff = !beforeCurrent && ahead <= 0.71 * (speed-1)
+            guard mark.kind == .coin else { continue }
+            let center = mark.trailCenter - distance
+            if center < 0.20*speed { return nil }
+            let takeoff = !beforeCurrent && center <= takeoffLead
             let gap = abs(x-mark.x) - gear.pickupRange
             if gap >= 0 {
                 // In a fast turn, allow the rider to steer into the coins in
@@ -203,20 +227,21 @@ struct Voyage {
                 return x > mark.x ? .left : .right
             }
             if takeoff { return .jump }
-            return .approach(Int(ceil(ahead)))
+            // A slow rider can reach the first coin before takeoff. Do not
+            // restart the countdown for every remaining coin in that row.
+            return mark.coinIndex == 0 ? .approach(Int(ceil(ahead))) : nil
         }
         return nil
     }
     var jumpWindow: Bool { jumpTarget != nil }
     var shelfAhead: Bool { jumpTarget == .shelf }
     // Give the rider time to line up before the shorter, speed-dependent jump cue.
-    private var shelfLead: Double { 0.71 * (speed - 1.4) }
     var shelfWarning: Int? {
         guard level == .ice, !finished, altitude == 0, vertical == 0, speed > 4.6 else { return nil }
         for mark in marks[passed...] {
             let ahead = mark.z - distance
             if ahead > min(60, 2.1 * speed) { break }
-            if mark.kind == .shelf && ahead > shelfLead { return Int(ceil(ahead)) }
+            if mark.kind == .shelf && ahead > takeoffLead { return Int(ceil(ahead)) }
         }
         return nil
     }
@@ -227,7 +252,7 @@ struct Voyage {
         for mark in marks[passed...] {
             let ahead = mark.z - distance
             if ahead > 0.78*(speed - 1.4) { break }
-            if mark.kind == .shelf && ahead > shelfLead { continue }
+            if mark.kind == .shelf && ahead > takeoffLead { continue }
             if (mark.kind == .reef || mark.kind == .shelf) && ahead >= 0.2*speed &&
                 abs(x-mark.x) < mark.size+0.36 { return mark.kind }
         }
@@ -296,14 +321,15 @@ struct Voyage {
             passed += 1
             let error = abs(x-m.x)
             switch m.kind {
-            case .coins where error < gear.pickupRange:
-                // Resolve the whole vertical stack at one crossing. The magnet
-                // widens sideways reach only, so the board still has to jump.
-                let taken = Self.coinHeights.prefix { altitude >= $0 }.count
-                guard taken > 0 else { break }
-                airCoins += taken
-                lastCoins = taken
-                earned += taken * Self.coinValue
+            case .coin where error < gear.pickupRange && altitude >= m.coinHeight:
+                // Missing one leaves every later pickup in the trail available.
+                if lastTrail != m.trailCenter {
+                    lastTrail = m.trailCenter
+                    lastCoins = 0
+                }
+                airCoins += 1
+                lastCoins += 1
+                earned += Self.coinValue
                 coinFlash = 1.0
                 glint = 0.28
                 cues.append(.amber)
@@ -326,6 +352,7 @@ struct Voyage {
                     clearance = 1.05
                     clearedShelf = m.kind == .shelf
                     if clearedShelf {
+                        lastShelf = m.z
                         shelvesCleared += 1
                         earned += Self.shelfBonus
                         glint = 0.28

@@ -5,17 +5,25 @@ extension Checks {
         precondition(Voyage.coinValue == 2)
         for level in Level.allCases {
             let route = Voyage(level:level).marks
-            let stacks = route.filter { $0.kind == .coins }
-            precondition(stacks.first?.z == 72 && stacks.first?.x == 0)
-            precondition(Set(stacks.map { Int($0.z / 500) }) == [0,1,2])
+            let coins = route.filter { $0.kind == .coin }
+            precondition(coins.count == (level == .ice ? 75 : 60))
+            precondition(Set(coins.map { Int($0.z / 500) }) == [0,1,2])
+            let first = coins.prefix(5)
+            precondition(first.map(\.z) == [64,68,72,76,80] && first.allSatisfy { $0.x == 0 })
+            for i in stride(from:0,to:coins.count,by:5) {
+                let trail = coins[i..<(i+5)]
+                precondition(zip(trail,trail.dropFirst()).allSatisfy { a,b in b.z - a.z == 4 })
+                let h = trail.map(\.coinHeight)
+                precondition(h[0] > 0 && h[0] < h[1] && h[1] < h[2] && h[3] == h[1] && h[4] == h[0])
+            }
             for shelf in route where shelf.kind == .shelf {
-                precondition(stacks.contains { $0.z == shelf.z })
+                precondition(stride(from:2,to:coins.count,by:5).contains { coins[$0].z == shelf.z })
             }
             for rank in [0,4] {
                 collectAll(level,rank:rank,defaults:defaults)
             }
-            // Play the same line twice. Only the deliberate jump should earn coins.
-            for jumping in [false,true] {
+            // Compare a grounded pass, an on-time jump and a late jump.
+            for takeoff in [Double.infinity,56,70] {
                 let game = Session(store:defaults,audible:false)
                 game.book = Journal()
                 game.select(level)
@@ -24,21 +32,38 @@ extension Checks {
                 game.accessibleLaunch()
                 var jumped = false
                 for frame in 1...300 {
-                    if jumping && !jumped && 72 - game.ride.distance <= game.ride.speed * 0.5 {
+                    if !jumped && game.ride.distance >= takeoff {
                         game.key(.space,down:true)
                         game.key(.space,down:false)
                         jumped = true
                     }
+                    let prior = game.ride.airCoins
                     game.advance(to:100 + Double(frame)/60)
-                    if game.ride.distance >= 73 { break }
+                    let count = game.ride.airCoins
+                    precondition((0...1).contains(count-prior))
+                    let reached = first.prefix { $0.z <= game.ride.distance }.count
+                    precondition(count <= reached && (takeoff != 56 || count == reached))
+                    if game.ride.distance >= 81 { break }
                 }
-                precondition(game.ride.distance >= 73 && game.ride.airCoins == (jumping ? 3 : 0))
+                precondition(game.ride.distance >= 81)
+                if !jumped { precondition(game.ride.airCoins == 0) }
+                if takeoff == 70 { precondition((1...4).contains(game.ride.airCoins)) }
                 let haul = game.ride.haul
                 game.pause()
                 game.bankRun()
                 game.bankRun()
                 precondition(Journal.load(defaults).bank == initial + haul)
             }
+        }
+
+        // At lower speeds the takeoff window can open inside the trail.
+        var slow = Voyage()
+        slow.speed = 12
+        let cues: [(Double, Voyage.CoinCue?)] = [(63.5, .approach(1)), (64.5, nil), (66.5, .jump)]
+        for (distance, cue) in cues {
+            slow.distance = distance
+            slow.passed = slow.marks.prefix { $0.z <= distance }.count
+            precondition(slow.coinCue(gear:Journal()) == cue)
         }
 
         let dt = 1.0/120
@@ -63,9 +88,10 @@ extension Checks {
             precondition(ride.airCoins == coins && ride.earned == coins * Voyage.coinValue)
             return coins
         }
-        precondition([0.45,0.7,1.2,1.6].map { collect($0) } == [0,1,2,3])
-        precondition(collect(1.6,x:3) == 0 && collect(1.6,x:3,gear:upgraded) == 3)
-        precondition(collect(1.6,x:4,gear:upgraded) == 0 && collect(0,gear:upgraded) == 0)
+        let apex = Voyage.course.first { $0.kind == .coin && $0.z == 72 }!.coinHeight
+        precondition(collect(apex-0.05) == 0 && collect(apex+0.05) == 1)
+        precondition(collect(apex+0.05,x:3) == 0 && collect(apex+0.05,x:3,gear:upgraded) == 1)
+        precondition(collect(apex+0.05,x:4,gear:upgraded) == 0 && collect(0,gear:upgraded) == 0)
 
         func flight(_ gear: Journal) -> (peak: Double, ticks: Int) {
             var ride = approach(72,x:0,gear:gear)
@@ -90,7 +116,7 @@ extension Checks {
         let delta = 29 - (0.66 + 29*29*0.00135)*dt
         let fullLoss = delta - impactSpeed(Journal())
         precondition(abs((delta - impactSpeed(upgraded)) / fullLoss - 0.40) < 0.0001)
-        print("PASS both levels' jump rewards, single credit, height tiers, magnet, springs and guard rails")
+        print("PASS sequential coin trails, late and missed jumps, single credit, magnet, springs and guard rails")
     }
 
     // Follow the route with a keyboard sampled every 100 ms. Jump only on
@@ -115,7 +141,7 @@ extension Checks {
         var jumps = 0
         while game.screen == .riding && time < 150 {
             let v = game.ride
-            let target = v.marks[v.passed...].first { $0.kind == .current || $0.kind == .coins }
+            let target = v.marks[v.passed...].first { $0.kind == .current || $0.kind == .coin }
             let delta = (target?.x ?? v.x) - v.x
             let direction: SurfKey? = abs(delta) <= 0.9 ? nil : (delta < 0 ? .left : .right)
             if active != direction {
@@ -128,12 +154,22 @@ extension Checks {
                 game.key(.space,down:false)
                 jumps += 1
             }
+            let before = v.airCoins
             advance(6)
+            let after = game.ride
+            if after.airCoins != before {
+                precondition(after.airCoins == before+1)
+                precondition(after.lastCoins == (before % 5)+1)
+                precondition(after.coinFlash > 0)
+                if after.trailOverShelf {
+                    precondition(level == .ice && after.lastCoins >= 3)
+                }
+            }
         }
         let ride = game.ride
         precondition(game.screen == .logbook && ride.arrived && ride.longest == 25 && ride.reefs == 0)
-        precondition(jumps == (level == .ice ? 15 : 12) && ride.airCoins == 3*jumps)
-        precondition(game.book.bank == bank + ride.haul && ride.coinAmber == 6*jumps)
+        precondition(jumps == (level == .ice ? 15 : 12) && ride.airCoins == 5*jumps)
+        precondition(game.book.bank == bank + ride.haul && ride.coinAmber == 10*jumps)
         print("PASS", level.title, "gear rank", rank, "collected", ride.airCoins, "coins on cue, chain", ride.longest)
     }
 }
