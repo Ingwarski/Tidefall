@@ -77,9 +77,9 @@ enum MotionChecks {
                 let camera = Camera(run: ride, time: t, title: false, tension: 0, quiet: false, w: w, h: h)
                 precondition(abs(camera.hazardVerticalScale(depth:0)-camera.jumpScale) < 1e-8)
                 precondition(abs(camera.hazardVerticalScale(depth:18)-camera.zoom/27.6) < 1e-8)
-                for block in ride.icefalls {
-                    let face = (2*block.iceRadius-Icefall.draft)*camera.hazardVerticalScale(depth:0)
-                    precondition(face > 2.55*camera.jumpScale,"Ice must rise above the best jump even in portrait")
+                for block in ride.strikes {
+                    let face = (2*block.bodyRadius-DisasterStrike.draft)*camera.hazardVerticalScale(depth:0)
+                    precondition(face > 2.55*camera.jumpScale,"The hazard must rise above the best jump even in portrait")
                 }
                 precondition(camera.frame.movement.y == 0, "Water must follow the center line")
                 for z in [0.0, 4, 16, 60, 170] {

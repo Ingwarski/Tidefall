@@ -73,11 +73,13 @@ extension TidefallView {
         let tint: Color = v.caveJump ? .gold : (v.peril.danger > 0.64 ? .orange : .aqua)
         return VStack(spacing:4) {
             if v.event != .none {
-                if let block = v.iceWarning {
+                if let block = v.strikeWarning {
                     let atRisk = block.hits(v.x)
                     let turn = block.channel < v.x ? "← Left" : "Right →"
-                    let hint = atRisk ? turn : "Clear"
-                    Label("Icefall  ·  \(Int(ceil(block.z-v.distance))) m  ·  " + hint,systemImage:"snowflake")
+                    // The first warning can arrive a few metres before
+                    // the gold exit. Steering early would cancel the shortcut.
+                    let hint = v.onShortcut ? "Hold gold" : (atRisk ? turn : "Clear")
+                    Label("\(block.name)  ·  \(Int(ceil(block.z-v.distance))) m  ·  " + hint,systemImage:block.symbol)
                         .foregroundStyle(atRisk ? Color.orange : Color.aqua)
                 } else {
                     Text(v.event.name + "  ·  " + (short ? "Catch currents" : v.event.hint))

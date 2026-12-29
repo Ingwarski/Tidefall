@@ -172,7 +172,7 @@ extension Checks {
                 if let direction { game.key(direction,down:true) }
                 active = direction
             }
-            if v.coinCue(gear:game.book)?.takeoff == true || v.shelfAhead {
+            if v.guidedCoinCue(gear:game.book)?.takeoff == true || v.shelfAhead {
                 game.key(.space,down:true)
                 game.key(.space,down:false)
                 jumps += 1

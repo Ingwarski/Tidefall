@@ -33,9 +33,11 @@ extension Checks {
                 let wave = v.wakes.first { $0.crossing > mark.z && $0.crossing < next.z }
                 while v.jumping && !v.finished {
                     if let wave, v.distance >= mark.z { v.steer(wave.from) }
-                    // Preserve the late takeoff and jump plane, then steer
-                    // around the tall ice in flight as a real rider must.
-                    if let block = v.iceWarning, v.distance >= mark.z { v.steer(block.channel) }
+                    // Keep a clear outside line when the warning says Clear.
+                    // Otherwise follow the dodge arrow after crossing the jump plane.
+                    if let block = v.strikeWarning, v.distance >= mark.z, !v.onShortcut, block.hits(v.x) {
+                        v.steer(block.channel)
+                    }
                     _ = v.step(dt,gear:gear)
                 }
                 precondition(!v.finished && v.distance > mark.z,pair)

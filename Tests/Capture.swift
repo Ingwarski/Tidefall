@@ -306,23 +306,28 @@ enum Capture {
         s.ride.night = false
         position(343,s.ride.wakes[0].from)
         frame("Crocodile")
-        for (level,z) in [(Level.coast,495.0),(.mangrove,1185),(.ice,1185),(.caldera,1185)] {
-            s.ride = plain
+        // Pin the art fixtures. Gameplay draws a fresh layout on release.
+        func showDisaster(_ level: Level, layout: Int = 0) {
+            s.ride = Voyage(level:level)
+            s.ride.launch(1,gear:s.book,pattern:layout)
+            s.ride.boost = 0
+            s.ride.vertical = 0
             s.ride.night = false
-            s.ride.level = level
+        }
+        for (level,z) in [(Level.coast,495.0),(.mangrove,1185),(.ice,1185),(.caldera,1185)] {
+            showDisaster(level)
             position(z,0)
             _ = s.ride.peril.update(level:level,distance:z,speed:15,dt:2)
             frame(s.ride.event.name)
         }
         for (name,z,x) in [("IcePriority",1134.0,-1.5),("Fracture",1141.0,0.0),("IceDrop",1165,0),("FrostShift",1206,-2),
                            ("IceLanding",1243,2),("IcePass",1248,2)] {
-            s.ride = plain
-            s.ride.night = false
-            s.ride.level = .frost
+            showDisaster(.frost)
             position(z,x)
             if name == "IcePriority" {
                 s.ride.speed = 38
-                precondition(s.ride.coinCue(gear:s.book) == .jumpRight && s.ride.iceWarning!.channel < x)
+                precondition(s.ride.coinCue(gear:s.book) == .jumpRight && s.ride.strikeWarning!.channel < x)
+                precondition(s.ride.guidedCoinCue(gear:s.book) == .jump)
             }
             _ = s.ride.peril.update(level:.frost,distance:z,speed:37,dt:1.0/60)
             frame(name)
@@ -331,8 +336,22 @@ enum Capture {
                 frame("IcePortrait",768,1024,1)
             }
         }
-        s.ride.level = .ice
-        position(1247.9,0.4)
+        for level in [Level.coast,.caldera,.ice] {
+            for index in [0,1] {
+                showDisaster(level,layout:index == 0 ? 0 : DisasterStrike.layouts(level).count-1)
+                let strike = s.ride.strikes[0]
+                for ahead in [25.0,3] {
+                    position(strike.z-ahead,strike.x)
+                    _ = s.ride.peril.update(level:level,distance:s.ride.distance,speed:37,dt:1.0/60)
+                    frame("Strike-\(level)-\(index)-\(Int(ahead))")
+                }
+                position(strike.z-0.25,strike.channel)
+                frame("Dodge-\(level)-\(index)")
+            }
+        }
+        showDisaster(.ice)
+        position(1247.9,s.ride.strikes[1].x)
+        _ = s.ride.peril.update(level:.ice,distance:s.ride.distance,speed:37,dt:1.0/60)
         s.ride.altitude = 2.51
         frame("IceHigh",768,1024,1)
         frame("IceHighWide")

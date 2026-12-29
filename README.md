@@ -65,7 +65,7 @@ Every course has a green, blue and ember-lit passage. Each crystal pays **60 amb
 
 Lean into a turn with **← / →**, **A / D** or a drag. Hold a turn to dig in the rail and throw a fan of spray. Release the key to hold your line. The rider extends at takeoff, tucks at the apex and bends her knees to absorb the landing.
 
-**A collision with a reef, ice floe, full-width barrier, animal or falling ice ends your ride immediately.** Your amber and best distance are saved at impact. Tap to skip the wipeout and see the results. With Reduce Motion enabled, the results appear right away. Press **Enter** to return to the harbor for another try.
+**Any collision ends the ride immediately.** Watch for reefs, ice floes, full-width barriers, animals and the orange rings that mark disaster strikes. Your amber and best distance are saved at impact. Tap to skip the wipeout and see the results. With Reduce Motion enabled, the results appear right away. Press **Enter** to return to the harbor for another try.
 
 | Carving at night | Airborne over Fern Strait |
 | --- | --- |
@@ -75,7 +75,19 @@ Steer around reefs or jump clear. When a creature surfaces, follow the warning a
 
 Amber chevrons mark a full-width barrier. Jump on the cue to clear it. Upgraded Guard rails give you an earlier countdown. You still need to jump.
 
-**Falling ice on levels 2 and 9.** Listen for ice cracking and watch for the orange ring. You have 56 m of warning before each impact at **1,188 m** and **1,248 m**. Follow the icefall arrow to the open current. These blocks are taller than your highest jump. You can steer in midair as you clear the shelf between the two impacts.
+**Two strikes per crossing.** A fresh launch changes both the distance and the position across the water for each strike. They stay fixed during that ride, including through a pause. You’ll hear the warning and see a countdown 56 m ahead. When the arrow appears, steer toward the open current. If you're between the gold buoys, hold your line to the exit first.
+
+| Levels | Warning | Hazard |
+| --- | --- | --- |
+| 1, 3, 4, 5, 6, 7 | Roar of rushing water | A tsunami breaks across the route. |
+| 2, 9 | Splintering ice | A slab falls from one of the glacier walls. |
+| 8, 10 | Volcanic blast | A lava bomb arcs out of the crater and hits the water in a burst of steam. |
+
+The orange ring marks the danger zone. Even the highest jump won’t clear it. Steer in the air if you have to jump a nearby barrier. A full danger bar can still end the ride, so keep catching currents.
+
+| Breaking wave | Clearing a lava bomb |
+| --- | --- |
+| ![A tsunami breaking in front of the rider](Preview/TsunamiStrike.jpg) | ![Steering past a volcanic bomb on the Ash Coast](Preview/LavaBomb.jpg) |
 
 | Passing falling ice | Losing the board |
 | --- | --- |
@@ -208,7 +220,7 @@ With touch or a mouse, hold the launch button until the bar turns turquoise, the
 
 Follow the amber trails through **Fern Strait**, **Thunder Arch** at 500 m and **Ember Reach** at 1,000 m. This is one continuous crossing. The counter at bottom left shows the distance to the next region or the 1,500 m finish. If you stay on a collision course, the reef prompt marks a good time to jump. Steering around the rocks keeps the board low for the next current.
 
-Pause and choose **End & collect** to bank a partial ride. Each level has its own distance record. Your amber and upgrades carry over between levels. The game remembers your last harbor and preferences on this device. Interrupted runs pause while the app remains in memory.
+Pause and choose **End & collect** to bank a partial ride. Each level has its own distance record. Your amber and upgrades carry over between levels. The game remembers your last harbor, preferences and last strike layout for each crossing on this device. Interrupted runs pause while the app remains in memory.
 
 ![Following an amber trail](Preview/Run.jpg)
 
@@ -227,7 +239,7 @@ The [iOS workflow](.github/workflows/ios.yml) is set up for public main-branch p
 On a Mac with current Swift command-line tools, run these scripts from the repository root.
 
 - `bash Tests/check.sh` exercises keyboard and touch controls, all ten courses, full shortcut and wake runs, precision landing windows, sequential coin pickups at starting and maximum gear ranks, fatal reef, barrier and animal contacts, safe wake edges, shelf timing and rewards, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
-- `Tests/IcefallChecks.swift` checks both edges of all four falling blocks, jumps with maximum springs, dodges with a 300 ms reaction time, sound triggers, saving once at impact and replay after the wipeout.
+- `Tests/IcefallChecks.swift` checks all layouts across the ten courses, changed positions on retries and relaunch, edge collisions, jumps with maximum springs, dodges with a 300 ms reaction time, sound triggers, saving once at impact and replay after the wipeout.
 - `Tests/SpeedRideChecks.swift` checks late takeoffs at 38 m/s with a landing boost, then rides each course on the main and gold routes with fully upgraded gear and a 300 ms delay before jumping.
 - `Tests/PassageChecks.swift` rides all ten levels on starter and max gear, follows all three cave cues with a 300 ms reaction delay, lands three tricks, retrieves each crystal and checks the ghost at the finish. Separate runs check missed entrances.
 - `bash Tests/motion.sh` checks the Metal renderer on a Mac with a GPU. It holds time still, changes distance and measures the direction of water and shoreline movement in all 30 regions.

@@ -83,52 +83,94 @@ struct PerilRun {
     }
 }
 
-// The lip of a fallen block is a crossing plane, just like a reef. Its
-// vertical face extends above the highest jump, including fully ranked springs.
-struct Icefall {
+// A breaking wave, a slab of ice or a volcanic bomb can hit the board even
+// at the apex of a jump. Water, audio, the warning and physics share one plan.
+struct DisasterStrike: Equatable {
     static let warning = 56.0
     static let splash = 6.0
     static let draft = 0.53
-    var iceRadius: Double { radius-0.36 }
-    let x, z, radius: Double  // Effective radius includes the board's 0.36 m.
-    let channel: Double
+    let kind: Peril
+    let x, z, radius, channel, approachSide: Double
+    var bodyRadius: Double { radius-0.36 } // The board extends past its centre.
 
     func hits(_ line: Double) -> Bool { abs(line-x) < radius }
+    var crash: Crash { kind == .glacier ? .icefall : kind == .eruption ? .lava : .breaker }
+    var warningSound: Signal { kind == .glacier ? .fracture : kind == .eruption ? .blast : .surge }
+    var impactSound: Signal { kind == .eruption ? .steam : .plunge }
+    var name: String { kind == .glacier ? "Icefall" : kind == .eruption ? "Lava bomb" : "Tsunami" }
+    var symbol: String { kind == .glacier ? "snowflake" : kind == .eruption ? "flame.fill" : "water.waves" }
 
-    private static let passage = [
-        Icefall(x:-0.4,z:1188,radius:2.7,channel:4),
-        Icefall(x:0.4,z:1248,radius:2.4,channel:4)
-    ]
-    private static let frost = [
-        Icefall(x:0.3,z:1188,radius:2.8,channel:-4),
-        Icefall(x:-1.8,z:1248,radius:2.5,channel:2)
-    ]
-    static func route(_ level: Level) -> [Icefall] {
-        switch level {
-        case .ice: return passage
-        case .frost: return frost
-        default: return []
+    // Place the strike between the last coin and its current. Keep a buffer
+    // on the current line for keyboard sampling and turns out of the gold fork.
+    private static func placements(_ level: Level, turn: Int, z: Double) -> [Self] {
+        let kind = Peril.disaster(on:level)
+        let radius = kind == .tsunami ? 2.82 : 2.65
+        let channel = level.world.lanes[turn]
+        let side = channel < 0 ? 1.0 : -1.0
+        // On a long diagonal the last pickup can still be several metres
+        // from the current. Give an early strike extra room for that carve.
+        let lead = Double(turn*60+50)-z
+        let buffer = 1.45 + (abs(channel) >= 2 ? max(0,lead-4)*0.15 : 0)
+        let near = channel + side*(radius+buffer)
+        let far = side*4.55
+        let positions = channel == 0 ? [-4.55,-4.3,4.3,4.55] :
+            (0...4).map { near+(far-near)*Double($0)/4 }
+        return positions.enumerated().map { index,x in
+            // Either cliff can release ice, even on long straight sections.
+            let approach = index < positions.count/2 ? side : -side
+            return Self(kind:kind,x:x,z:z,radius:radius,channel:channel,approachSide:approach)
         }
+    }
+
+    // Build combinations once, outside the 120 Hz step. Warnings must never
+    // overlap, including when two consecutive impacts have different offsets.
+    private static let routes: [[[Self]]] = Level.allCases.map { level in
+        var options = [[Self]]()
+        for first in [1188.0,1177,1181,1185] {
+            for second in [1248.0,1237,1241,1245] where second-first > warning {
+                for a in placements(level,turn:19,z:first) {
+                    for b in placements(level,turn:20,z:second) { options.append([a,b]) }
+                }
+            }
+        }
+        return options
+    }
+
+    static func layouts(_ level: Level) -> [[Self]] { routes[level.rawValue-1] }
+
+    static func draw(_ level: Level, after last: Int?) -> Int {
+        let options = layouts(level)
+        guard let last, options.indices.contains(last) else { return options.indices.randomElement()! }
+        let previous = options[last]
+        let candidates = options.indices.filter { index in
+            zip(options[index],previous).allSatisfy { next,old in
+                abs(next.z-old.z) >= 3 && abs(next.x-old.x) >= 0.55
+            }
+        }
+        return candidates.randomElement()!
     }
 }
 
 extension Voyage {
-    var icefalls: [Icefall] { Icefall.route(level) }
+    var strikes: [DisasterStrike] { DisasterStrike.layouts(level)[pattern] }
 
-    var iceWarning: Icefall? {
+    var strikeWarning: DisasterStrike? {
         guard !finished else { return nil }
-        return icefalls.first { $0.z > distance && $0.z-distance <= Icefall.warning }
+        return strikes.first { $0.z > distance && $0.z-distance <= DisasterStrike.warning }
     }
 
-    // Track the actual crossing inside this 120 Hz step. A fast carve near
-    // the lip must not be judged from a position already beyond the block.
-    func iceContact(from z: Double, line: Double, cues: inout [Signal]) -> (x:Double,z:Double)? {
-        for block in icefalls {
-            if z < block.z-Icefall.warning && distance >= block.z-Icefall.warning { cues.append(.fracture) }
-            if z < block.z-Icefall.splash && distance >= block.z-Icefall.splash { cues.append(.plunge) }
+    // Interpolate to the crossing plane. The end of a fast carve can be
+    // outside the hazard even though the board hit it mid-step.
+    func strikeContact(from z: Double, line: Double, cues: inout [Signal]) -> (x:Double,strike:DisasterStrike)? {
+        guard distance >= 1100 && z < 1260 else { return nil }
+        for block in strikes {
+            let warning = block.z-DisasterStrike.warning
+            let impact = block.z-DisasterStrike.splash
+            if z < warning && distance >= warning { cues.append(block.warningSound) }
+            if z < impact && distance >= impact { cues.append(block.impactSound) }
             guard z < block.z && distance >= block.z else { continue }
             let contact = line + (x-line)*(block.z-z)/(distance-z)
-            if block.hits(contact) { return (contact,block.z) }
+            if block.hits(contact) { return (contact,block) }
         }
         return nil
     }

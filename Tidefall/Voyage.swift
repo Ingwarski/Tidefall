@@ -1,8 +1,8 @@
 import Foundation
 
 enum Screen { case harbor, drawing, riding, paused, outfitter, club, logbook, guide, settings }
-enum Crash { case reef, animal, barrier, caught, icefall }
-enum Signal: Equatable { case spring, leap, settle, amber, current, rock, landfall, purchase, perfect, shortcut, breach, fracture, plunge }
+enum Crash { case reef, animal, barrier, caught, icefall, breaker, lava }
+enum Signal: Equatable { case spring, leap, settle, amber, current, rock, landfall, purchase, perfect, shortcut, breach, fracture, plunge, surge, blast, steam }
 enum Gear: Int, CaseIterable {
     // The first six positions must keep their original save indices.
     case sling, board, fin, springs, magnet, guardRails
@@ -222,10 +222,13 @@ struct Voyage {
         return list.sorted { $0.z < $1.z }
     }()
 
-    var level: Level = .coast
+    // A voyage keeps its course and the corresponding layout together.
+    let level: Level
+    init(level: Level = .coast) { self.level = level }
     var night = false, newBestTime = false
     var board = Legend.classic
     var peril = PerilRun()
+    private(set) var pattern = 0
     var nearMisses = 0, trickCount = 0
     var charged = false
     var enteredCaves = Set<Int>(), crystals = Set<Int>()
@@ -323,6 +326,14 @@ struct Voyage {
         }
         return nil
     }
+    // Keep the takeoff prompt, but leave steering instructions to the
+    // danger warning when the coin trail points into the strike zone.
+    func guidedCoinCue(gear: Journal) -> CoinCue? {
+        let cue = coinCue(gear:gear)
+        guard strikeWarning != nil else { return cue }
+        return cue?.takeoff == true ? .jump : nil
+    }
+
     var jumpWindow: Bool { jumpTarget != nil }
     var shelfAhead: Bool { jumpTarget == .shelf }
     // Give the rider time to line up before the shorter, speed-dependent jump cue.
@@ -358,8 +369,10 @@ struct Voyage {
         let t = seconds.truncatingRemainder(dividingBy: 2.4)
         return min(1, min(t, 2.4-t)/1.05)
     }
-    mutating func launch(_ power: Double, gear: Journal) {
+    mutating func launch(_ power: Double, gear: Journal, pattern: Int? = nil) {
+        let layout = pattern ?? DisasterStrike.draw(level,after:self.pattern)
         self = Voyage(level: level)
+        self.pattern = layout
         rig = gear
         board = gear.legend
         night = gear.collection.moonlight && gear.best(for:level) == Int(Self.goal)
@@ -440,9 +453,9 @@ struct Voyage {
             onShortcut = false
         }
         distance = min(Self.goal, distance + forwardSpeed*dt)
-        if let contact = iceContact(from:previous,line:line,cues:&cues) {
+        if let contact = strikeContact(from:previous,line:line,cues:&cues) {
             x = contact.x
-            return wipeout(.icefall,at:contact.z)
+            return wipeout(contact.strike.crash,at:contact.strike.z)
         }
         // The animal crosses two metres beyond the first pad. Check its
         // actual silhouette before crediting another step of wake riding.

@@ -11,6 +11,9 @@ final class Instrument {
     private lazy var air = AVAudioMixerNode()
     private lazy var wind = AVAudioPlayerNode()
     private lazy var bow = AVAudioPlayerNode()
+    // The five rapid pickups in a coin trail can interrupt every regular hit.
+    // Reserve one voice for the warning that precedes a hazard.
+    private lazy var warning = AVAudioPlayerNode()
     private lazy var notes = (0..<10).map { _ in AVAudioPlayerNode() }
     private lazy var layers = (0..<4).map { _ in AVAudioPlayerNode() }
     private var score: TideScore?
@@ -30,7 +33,7 @@ final class Instrument {
         engine.attach(air)
         engine.connect(strings, to: engine.mainMixerNode, format: nil)
         engine.connect(air, to: engine.mainMixerNode, format: nil)
-        for node in notes + hits + [wind, bow] {
+        for node in notes + hits + [wind, bow, warning] {
             engine.attach(node)
             engine.connect(node, to: notes.contains(node) ? strings : air, format: mono)
         }
@@ -65,7 +68,7 @@ final class Instrument {
         guard device.sampleRate > 0, device.channelCount > 0 else { return false }
         if keys.isEmpty { wire() }
         // A route change can stop the engine while player queues still exist.
-        for player in layers + notes + hits + [wind, bow] { player.stop() }
+        for player in layers + notes + hits + [wind, bow, warning] { player.stop() }
         do { try engine.start() } catch { return false }
         for (node, sound) in [(wind, Resonance.Sound.wind), (bow, .tension)] {
             node.scheduleBuffer(impacts[sound.rawValue], at: nil, options: .loops)
@@ -78,7 +81,7 @@ final class Instrument {
 
     func stop() {
         if !keys.isEmpty {
-            for node in layers + notes + hits + [wind, bow] { node.stop() }
+            for node in layers + notes + hits + [wind, bow, warning] { node.stop() }
             engine.stop()
         }
         looping = false
@@ -152,6 +155,9 @@ final class Instrument {
         case .breach: hit(.bellow, 0.96)
         case .perfect: hit(.spray, 0.92)
         case .shortcut: hit(.spray, 0.94); hit(.click, 0.84)
+        case .surge: hit(.surge, 0.84)
+        case .blast: hit(.blast, 0.81)
+        case .steam: hit(.steam, 0.94)
         case .fracture: hit(.fissure, 0.93)
         case .plunge: hit(.knock, 0.87); hit(.spray, 0.96)
         case .rock: hit(.crack, 0.95)
@@ -185,6 +191,10 @@ final class Instrument {
 
     private func hit(_ sound: Resonance.Sound, _ volume: Float) {
         guard effects else { return }
+        if sound == .surge || sound == .blast || sound == .fissure {
+            strike(warning, impacts[sound.rawValue], volume, 0)
+            return
+        }
         let player = hits[hitIndex]
         hitIndex = (hitIndex+1)%hits.count
         strike(player, impacts[sound.rawValue], volume, 0)
@@ -203,7 +213,26 @@ enum Resonance {
     static let rate = 24_000.0
     static let frequencies = [73.42, 87.31, 98.00, 110.0, 130.81, 146.83, 174.61,
                               196.0, 220.0, 261.63, 293.66, 349.23, 392.0, 440.0, 523.25]
-    enum Sound: Int, CaseIterable { case wind, tension, spring, lift, knock, crack, click, bellow, spray, fissure }
+    enum Sound: Int, CaseIterable {
+        case wind, tension, spring, lift, knock, crack, click, bellow, spray, fissure, surge, blast, steam
+
+        var seconds: Double {
+            switch self {
+            case .wind: return 3
+            case .tension: return 1
+            case .spring, .crack: return 0.64
+            case .lift: return 0.58
+            case .knock: return 0.48
+            case .click: return 0.12
+            case .bellow: return 1.92
+            case .spray: return 0.84
+            case .fissure: return 1.14
+            case .surge: return 1.24
+            case .blast: return 1.08
+            case .steam: return 0.89
+            }
+        }
+    }
 
     private static func render(_ duration: Double, _ sample: (Double) -> Double) -> AVAudioPCMBuffer {
         let count = Int(rate*duration)
@@ -237,7 +266,7 @@ enum Resonance {
     static func effect(_ sound: Sound) -> AVAudioPCMBuffer {
         var seed: UInt32 = 73339
         var slow = 0.0, fast = 0.0
-        let seconds = [3.0, 1.0, 0.64, 0.58, 0.48, 0.64, 0.12, 1.92, 0.84, 1.14][sound.rawValue]
+        let seconds = sound.seconds
         return render(seconds) { t in
             seed = 1664525 &* seed &+ 1013904223
             let random = Double(seed)/2147483648 - 1
@@ -247,6 +276,25 @@ enum Resonance {
             let p = 2*Double.pi*t
             let r = t/seconds
             switch sound {
+            case .surge:
+                // A low rising undertow arrives before the pulsing whitewater.
+                let undertow = sin(p*(89+31*r) + 1.5*slow)
+                let swell = (0.15*undertow + 0.085*sin(p*(173+51*r)))*sin(Double.pi*sqrt(r))
+                let foam = (0.64*air + 0.15*fast)*(0.78 + 0.22*cos(p*(1.7+r)))
+                return swell + foam*sin(Double.pi*r)
+            case .blast:
+                // Rapid pressure drop, then two cliff echoes under the rolling rock.
+                let echo = 0.52*exp(-18*abs(t-0.173)) + 0.34*exp(-19*abs(t-0.37))
+                let shock = sin(p*55 + 5.8*(1-exp(-95*t)) + 0.47*slow)
+                let roar = 0.66*slow + 0.12*sin(p*(102-31*r) + 1.8*slow)
+                return 0.32*(shock+fast)*(exp(-14*t)+echo) + roar*exp(-3*r)
+            case .steam:
+                // A wet impact vents into a high, uneven hiss as hot rock cools.
+                let plunge = 0.27*sin(p*(167-80*r))*exp(-32*t)
+                let spray = 0.12*fast + 0.24*(random-fast)
+                let jet = 0.67 + 0.33*exp(-22*abs(t-0.19))
+                let fizz = 0.11*sin(p*(582+391*r) + 3*fast)*exp(-7*r)
+                return plunge + fizz + spray*jet*exp(-2.5*r) + 0.35*air*sin(Double.pi*sqrt(r))
             case .fissure:
                 // Three splintering transients, then the deep roll of a slab breaking free.
                 let snap = exp(-36*t) + 0.83*exp(-44*abs(t-0.122)) + 0.71*exp(-38*abs(t-0.29))

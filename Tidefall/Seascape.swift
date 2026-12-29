@@ -97,6 +97,9 @@ final class Artwork {
         }
     }()
     lazy var calving = Self.load("calving","png")
+    private lazy var impacts = Self.load("strikes","png")
+    lazy var breaker = impacts.cropping(to:CGRect(x:0,y:0,width:887,height:815))!
+    lazy var bomb = impacts.cropping(to:CGRect(x:895,y:24,width:879,height:842))!
     let aerials: [CGImage] = {
         let atlas = load("aerials","png")
         return (0..<4).map { i in
@@ -319,7 +322,7 @@ struct Camera {
             }
             if run.underground { grotto(c) }
             // A previous block can still pass the camera as the next one breaks free.
-            var blocks = run.icefalls.filter { (-5...Icefall.warning).contains($0.z-run.distance) }
+            var blocks = run.strikes.filter { (-5...DisasterStrike.warning).contains($0.z-run.distance) }
             var animal = run.wakes.first { run.distance > $0.start-82 && run.distance < $0.crossing+8 }
             for fork in run.forks where fork.exit >= run.distance && fork.entrance-run.distance < 90 {
                 gate(c,fork)
@@ -330,8 +333,8 @@ struct Camera {
             for i in (run.passed..<end).reversed() {
                 let m = route[i], z = m.z-run.distance
                 guard z < 174 else { continue }
-                while let ice = blocks.last, z < ice.z-run.distance {
-                    icefall(c,ice)
+                while let strike = blocks.last, z < strike.z-run.distance {
+                    disasterStrike(c,strike)
                     blocks.removeLast()
                 }
                 // Near pickups can pass in front of the animal. Distant
@@ -368,7 +371,7 @@ struct Camera {
                 }
                 c.restoreGState()
             }
-            for ice in blocks.reversed() { icefall(c,ice) }
+            for strike in blocks.reversed() { disasterStrike(c,strike) }
             if let wave = animal { giant(c,wave) }
             if run.caveVisible || run.underground { treasureTrail(c) }
             if run.event == .shark { chase(c) }

@@ -129,12 +129,16 @@ extension Camera {
         1,0.93,0.62,0.98, 1,0.46,0.09,0.74, 1,0.16,0.02,0.28, 0.89,0.08,0.01,0
     ],locations:[0,0.14,0.40,1],count:4)!
 
+    private var volcanoWidth: Double { min(w*0.49,h*0.82)*(0.87+run.eventIntensity*0.13) }
+    private var volcanoVent: CGPoint {
+        CGPoint(x:w*0.28-cameraX*0.003*w,y:horizon+h*0.03-volcanoWidth*0.315*0.91)
+    }
+
     private func eruption(_ c: CGContext, _ volcano: CGImage?, _ power: Double) {
-        let base = horizon+h*0.03
-        let width = min(w*0.49,h*0.82)*(0.87+power*0.13)
+        let width = volcanoWidth
         let height = width*0.315
-        let x = w*0.28-cameraX*0.003*w
-        let vent = CGPoint(x:x,y:base-height*0.91)
+        let vent = volcanoVent
+        let x = vent.x, base = horizon+h*0.03
         let drift = quiet ? 0 : run.distance*0.004 + time
         let pulse = quiet ? 1 : 1+0.07*sin(drift*6.3)
         c.setAlpha(power)
@@ -181,22 +185,23 @@ extension Camera {
 }
 
 extension Camera {
-    // The shadow, falling body and resting face all use the collision plane.
-    // Depth drives the drop so pauses and speed changes cannot desync it.
-    func icefall(_ c: CGContext, _ block: Icefall) {
+    // Drive the approach by distance. Pauses and speed changes cannot
+    // separate the animation from the marked point of contact.
+    func disasterStrike(_ c: CGContext, _ block: DisasterStrike) {
         let z = block.z-run.distance
         let point = project(block.x,z)
         let unit = zoom/(9.6+z)
-        let radius = block.iceRadius
-        let side = block.channel < block.x ? 1.0 : -1.0
-        let span = Icefall.warning-Icefall.splash
-        let fall = min(1,(Icefall.warning-z)/span)
-        let spray = max(0,(Icefall.splash-z)/11 + run.crashTime*2)
-        let fade = min(1,(z+5)/3,(Icefall.warning-z)/3)
+        let radius = block.bodyRadius
+        let side = block.approachSide
+        let vertical = hazardVerticalScale(depth:z)
+        let span = DisasterStrike.warning-DisasterStrike.splash
+        let fall = min(1,(DisasterStrike.warning-z)/span)
+        let spray = max(0,(DisasterStrike.splash-z)/11 + run.crashTime*2)
+        let fade = min(1,(z+5)/3,(DisasterStrike.warning-z)/3)
         c.saveGState()
         defer { c.restoreGState() }
         c.translateBy(x:point.x,y:point.y)
-        c.scaleBy(x:unit,y:hazardVerticalScale(depth:z))
+        c.scaleBy(x:unit,y:vertical)
         c.setAlpha(fade)
         c.color(0.01,0.07,0.12,0.64)
         c.oval(0,0,radius*1.24,0.54)
@@ -217,16 +222,35 @@ extension Camera {
             }
         }
 
+        switch block.kind {
+        case .tsunami:
+            breaker(c,radius:radius,progress:fall,side:side)
+        case .eruption:
+            // Match the mouth of the volcano in the background. Place all
+            // intermediate samples in the same local metres as the impact.
+            let vent = CGPoint(x:(volcanoVent.x-point.x)/unit,y:(volcanoVent.y-point.y)/vertical)
+            lavaBomb(c,radius:radius,vent:vent,progress:fall,spray:spray)
+        case .glacier:
+            calve(c,radius:radius,side:side,fall:fall,spray:spray)
+        case .none,.shark: return
+        }
+        if spray > 0 { impactSpray(c,radius:radius,spray:spray) }
+    }
+
+    private func calve(_ c: CGContext, radius: Double, side: Double, fall: Double, spray: Double) {
         // Break away from the cliff, rotate on the way down, then settle
         // below the surface. Clip the submerged portion at the waterline.
         let lift = (1-fall)*(8.4+5*fall)
         let drift = side*26*(1-fall)
-        let sink = spray > 0 ? Icefall.draft*(1-exp(-spray*10)*cos(spray*12)) : 0
+        let sink = spray > 0 ? DisasterStrike.draft*(1-exp(-spray*10)*cos(spray*12)) : 0
         c.saveGState()
         c.clip(to:CGRect(x:-30,y:-30,width:60,height:30))
         c.translateBy(x:drift,y:-lift-radius+sink)
         c.scaleBy(x:side,y:1)
         c.rotate(by:quiet ? 0 : -1.6*(1-fall))
+        // A large, rapidly shrinking source can otherwise switch sampling
+        // paths as Quartz warms its image cache, even on a frozen frame.
+        c.interpolationQuality = .medium
         c.place(art.calving,-radius,-radius,2*radius,2*radius)
         if !quiet && fall < 1 {
             for i in 0..<19 {
@@ -240,8 +264,9 @@ extension Camera {
             }
         }
         c.restoreGState()
+    }
 
-        guard spray > 0 else { return }
+    private func impactSpray(_ c: CGContext, radius: Double, spray: Double) {
         c.setStrokeColor(red:0.8,green:0.98,blue:1,alpha:0.84)
         c.setLineWidth(0.1)
         let spread = radius+min(1,spray)*1.9
@@ -258,6 +283,94 @@ extension Camera {
             c.oval(px,py,r*1.5,r*1.9)
             c.color(1,1,1,0.91*(1-age))
             c.oval(px,py-r,r*0.54,r)
+        }
+    }
+}
+
+extension Camera {
+    private func breaker(_ c: CGContext, radius: Double, progress: Double, side: Double) {
+        // A surge rises out of its own reflection. The crest curls back
+        // towards the marked footprint before its leading edge bursts.
+        let phase = quiet ? 0 : time*4.6
+        let crest = radius*(2.04+0.08*sin(phase))
+        let rise = 0.21+0.79*progress*(2-progress)
+        let drift = side*7*(1-progress)*(1-progress)
+        c.saveGState()
+        defer { c.restoreGState() }
+        c.translateBy(x:drift,y:0)
+        c.color(0,0.65,0.61,0.36)
+        c.oval(0,0,radius,0.3)
+        c.saveGState()
+        c.clip(to:CGRect(x:-radius,y:-crest,width:2*radius,height:crest+0.08))
+        c.place(art.breaker,-radius,-crest*rise,2*radius,crest)
+        c.restoreGState()
+        guard !quiet else { return }
+        // Short-lived jets blow off both sides of the lip. Keep the orange
+        // footprint visible in front so a jump cue cannot obscure the dodge.
+        for i in 0..<104 {
+            let k = Double(i)
+            let age = (k*0.618+time*1.7).truncatingRemainder(dividingBy:1)
+            let u = sin(37*k)
+            let dx = u*radius*(0.88+0.5*age)
+            let top = crest*rise*(0.98-0.32*u*u)
+            let y = -top+age*(age*1.9-0.81)+0.22*cos(k*9)
+            let r = (0.07+0.055*cos(k*5))*(1-age)
+            c.color(0.84,0.98,1,0.68*(1-age))
+            c.oval(dx,y,r*1.7,r)
+            c.color(1,1,1,0.86*(1-age))
+            c.oval(dx,y-r,r*0.6,r*0.63)
+        }
+    }
+
+    private func lavaBomb(_ c: CGContext, radius: Double, vent: CGPoint, progress: Double, spray: Double) {
+        // The projected flight starts at the crater, then falls under gravity.
+        let sink = DisasterStrike.draft*(1-exp(-spray*8))
+        func position(_ t: Double) -> CGPoint {
+            CGPoint(x:vent.x*(1-t*t),y:vent.y*(1-t)-radius*t-6.2*t*(1-t)+sink)
+        }
+        let center = position(progress)
+        let r = radius*(0.42+0.58*progress)
+        c.saveGState()
+        defer { c.restoreGState() }
+        c.drawRadialGradient(Self.fireGlow,startCenter:center,startRadius:r*0.79,
+                             endCenter:center,endRadius:r*2.3,options:[])
+        if !quiet {
+            c.setLineCap(.round)
+            for i in 0..<72 {
+                let n = Double(i)
+                let age = (time*1.76+n*0.618).truncatingRemainder(dividingBy:1)
+                let p = position(max(0,progress-age*0.19))
+                let x = p.x+sin(33*n)*r*(0.35+age)
+                let y = p.y-r*age*(2+cos(n*7))
+                let heat = (1-age)*max(0,1-spray*1.5)
+                c.color(0.15,0.055,0.025,heat*0.27)
+                c.oval(x,y,r*0.31,r*0.26)
+                c.setStrokeColor(red:1,green:0.34+0.47*heat,blue:0.09,alpha:heat)
+                c.setLineWidth(0.05+0.11*heat)
+                c.move(to:CGPoint(x:x,y:y))
+                c.addLine(to:CGPoint(x:x+0.12*sin(n),y:y-0.4*heat))
+                c.strokePath()
+            }
+        }
+        c.saveGState()
+        c.clip(to:CGRect(x:-abs(vent.x)-6,y:-60,width:2*abs(vent.x)+12,height:60))
+        c.translateBy(x:center.x,y:center.y)
+        c.rotate(by:quiet ? 0 : progress*4.6)
+        c.setShadow(offset:.zero,blur:h*0.012,color:CGColor(red:1,green:0.61,blue:0.08,alpha:0.97))
+        c.place(art.bomb,-r,-r,2*r,2*r)
+        c.restoreGState()
+        guard spray > 0 else { return }
+        // Hot reflection and a pair of steam plumes at the waterline.
+        for i in 0..<26 {
+            let n = Double(i)
+            let age = min(1,spray*(0.97+0.55*sin(n*7)))
+            c.color(1,0.36+0.4*sin(n)*sin(n),0.04,0.47*(1-age))
+            c.oval(radius*0.6*cos(31*n),n*0.03,radius*0.59*(1-n/27),0.038)
+            if quiet { continue }
+            let x = radius*(i.isMultiple(of:2) ? 1 : -1)
+            let y = -age*(2.7+sin(n*17))
+            c.color(1,0.89,0.79,0.21*(1-age))
+            c.oval(x+age*cos(n*8),y,0.72*age,1.1*age)
         }
     }
 }

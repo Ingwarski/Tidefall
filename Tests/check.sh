@@ -6,10 +6,15 @@ swiftc -swift-version 5 -parse-as-library -module-cache-path .build/modules \
     Tidefall/{Voyage,Channels,Expedition,Ghost,Peril,Legends,Instrument,TideScore,Keyboard,Session}.swift Tests/{Checks,KeyboardChecks,IceChecks,AirChecks,SurfChecks,BoardChecks,IcefallChecks,CrashChecks,SpeedRideChecks,PerilChecks,GhostChecks,LegendChecks,PassageChecks}.swift -o .build/checks
 .build/checks
 plutil -lint Tidefall/PrivacyInfo.xcprivacy Tidefall.xcodeproj/{project.pbxproj,Launch.plist}
-for path in Tidefall/Resources/Art/{dawn,storm,ember,fjord,vault,aurora,mangrove,canyon,ruins,tempest,geode,caldera,frost,comet}.jpg Tidefall/Resources/Art/{rider,reef,stacks,bergs,giants,hazards,aerials,carves,calving,islands,barriers}.png Tidefall/Assets.xcassets/AppIcon.appiconset/Tidefall.png; do
+for path in Tidefall/Resources/Art/{dawn,storm,ember,fjord,vault,aurora,mangrove,canyon,ruins,tempest,geode,caldera,frost,comet}.jpg Tidefall/Resources/Art/{rider,reef,stacks,bergs,giants,hazards,aerials,carves,calving,strikes,islands,barriers}.png Tidefall/Assets.xcassets/AppIcon.appiconset/Tidefall.png; do
     test -s "$path"
     sips -g pixelWidth "$path" | grep -q 'pixelWidth: [1-9]'
 done
+strikes=$(sips -g pixelWidth -g pixelHeight -g hasAlpha Tidefall/Resources/Art/strikes.png)
+grep -q 'pixelWidth: 1774$' <<<"$strikes"
+grep -q 'pixelHeight: 887$' <<<"$strikes"
+grep -q 'hasAlpha: yes$' <<<"$strikes"
+echo "PASS wave and lava bomb dimensions and transparency"
 # These pixel coordinates define the three source rectangles used in Artwork.
 atlas=$(sips -g pixelWidth -g pixelHeight Tidefall/Resources/Art/bergs.png)
 grep -q 'pixelWidth: 1280$' <<<"$atlas"

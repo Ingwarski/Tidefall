@@ -222,7 +222,12 @@ final class Session: ObservableObject {
         keyboardCharge = false
         ticket = true
         trace = GhostTrace()
-        ride.launch(tension, gear:book)
+        // Remember only the last draw for each course. Even a restart of
+        // the app must not repeat either strike on the next attempt.
+        let key = "tidefall.strikes.v1.\(ride.level.rawValue)"
+        let layout = DisasterStrike.draw(ride.level,after:store.object(forKey:key) as? Int)
+        ride.launch(tension,gear:book,pattern:layout)
+        store.set(layout,forKey:key)
         tension = 0
         accumulator = 0
         screen = .riding
