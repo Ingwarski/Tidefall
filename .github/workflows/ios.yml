@@ -61,8 +61,12 @@ jobs:
           devices = json.load(sys.stdin)["devices"]
           versions = [v for v in devices if ".iOS-" in v]
           versions.sort(key=lambda v: tuple(map(int, v.split(".iOS-")[1].split("-"))), reverse=True)
-          print(next(d["udid"] for v in versions for d in devices[v]
-                     if d["name"].startswith(sys.argv[1]) and d["state"] == "Shutdown"))
+          # Prefer the smaller iPad display on software-rendered macOS runners.
+          def candidates(v):
+              family = [d for d in devices[v] if d["name"].startswith(sys.argv[1])
+                        and d["state"] == "Shutdown" and d.get("isAvailable", True)]
+              return sorted(family, key=lambda d: not d["name"].startswith("iPad mini"))
+          print(next(d["udid"] for v in versions for d in candidates(v)))
           ' "$FAMILY")
           echo "DEVICE=$id" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$id" -b
@@ -81,6 +85,7 @@ jobs:
           echo "APP_PID=$pid" >> "$GITHUB_ENV"
 
       - name: Capture ${{ matrix.family }} and verify the app is still running
+        id: capture
         timeout-minutes: 7
         run: |
           set -euo pipefail
@@ -103,15 +108,16 @@ jobs:
           sips -g pixelWidth -g pixelHeight "$file"
           kill -0 "$APP_PID"
 
+      - name: Shut down ${{ matrix.family }} simulator
+        if: always() && env.DEVICE != ''
+        timeout-minutes: 5
+        run: xcrun simctl shutdown "$DEVICE"
+
       - name: Keep launch screenshot for review
+        if: always() && steps.capture.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: simulator-launch-${{ matrix.family }}
           path: ${{ runner.temp }}/screens/${{ matrix.family }}.jpg
           retention-days: 1
           if-no-files-found: error
-
-      - name: Shut down ${{ matrix.family }} simulator
-        if: always() && env.DEVICE != ''
-        timeout-minutes: 5
-        run: xcrun simctl shutdown "$DEVICE"
