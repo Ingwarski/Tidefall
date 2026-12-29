@@ -50,7 +50,7 @@ extension Checks {
             let course = Voyage(level: level)
             precondition(course.forks.count == 3 && Voyage.shortcutBonus == 12)
             for fork in course.forks {
-                let start = fork.rockZ - 28
+                let start = fork.rockZ - 24
                 var safe = approach(start, fork.safeX)
                 var missed = approach(start, fork.goldX)
                 // The ordinary hazard window opens slightly earlier. It must

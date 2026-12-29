@@ -42,9 +42,9 @@ enum Capture {
         frame("Run")
         s.ride.x = -Voyage.width
         frame("LeftEdge",568,320)
-        s.ride.distance = 94
+        s.ride.distance = 125
         s.ride.x = 0
-        s.ride.passed = Voyage.course.prefix(while:{$0.z<=94}).count
+        s.ride.passed = Voyage.course.prefix(while:{$0.z<=125}).count
         precondition(s.ride.jumpWindow)
         frame("Reef",720,360)
         s.ride.x = -2
@@ -168,12 +168,12 @@ enum Capture {
         s.ride.coinFlash = 0
         position(114,-3.8)
         frame("Fork")
-        position(134,-4.75)
+        position(121,-4.75)
         precondition(s.ride.shortcutJump)
         frame("Shortcut")
         position(309,-2)
         frame("Approach")
-        position(338,0)
+        position(309,0)
         precondition(s.ride.jumpWindow && s.ride.animalWarning?.direction == 1)
         frame("ReefAndAnimal",568,320)
         position(338,-5)

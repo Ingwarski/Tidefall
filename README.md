@@ -12,9 +12,11 @@ Steer around reefs or jump clear. When a creature surfaces, follow the warning a
 
 Amber chevrons mark a full-width barrier. Jump on the cue to clear it. Upgraded Guard rails give you an earlier countdown. You still need to jump.
 
+At top speed, use one jump per turn. The rocks flank the coin arc, and a full-width barrier has a clear approach and landing. When an animal crosses ahead of a barrier, steer into the blue wake and save your jump for the gold prompt.
+
 | Find the clear side | After a collision |
 | --- | --- |
-| ![The warning points toward the wake as an elasmosaur crosses](Preview/AnimalWarning.jpg) | ![A reef ends the ride at 106 m and banks the amber](Preview/ReefCrash.jpg) |
+| ![The warning points toward the wake as an elasmosaur crosses](Preview/AnimalWarning.jpg) | ![A reef ends the ride at 135 m and banks the amber](Preview/ReefCrash.jpg) |
 
 | Skimming past a mosasaur | Missing the first ice shelf |
 | --- | --- |
@@ -153,6 +155,7 @@ The [iOS workflow](.github/workflows/ios.yml) is set up for public main-branch p
 On a Mac with current Swift command-line tools, run these scripts from the repository root.
 
 - `bash Tests/check.sh` exercises keyboard and touch controls, all ten courses, full shortcut and wake runs, precision landing windows, sequential coin pickups at starting and maximum gear ranks, fatal reef, barrier and animal contacts, safe wake edges, shelf timing and rewards, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
+- `Tests/SpeedRideChecks.swift` checks late takeoffs at 38 m/s with a landing boost, then rides each course on the main and gold routes with fully upgraded gear and a 300 ms delay before jumping.
 - `bash Tests/motion.sh` checks the Metal renderer on a Mac with a GPU. It holds time still, changes distance and measures the direction of water and shoreline movement in all 30 regions.
 - `bash Tests/capture.sh` renders 99 screen states in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
 - `bash Tests/preview.sh` builds **Tidefall Preview.app** for the current Mac. Move any previous preview aside before rebuilding.

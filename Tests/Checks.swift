@@ -73,16 +73,16 @@ struct Checks {
         precondition(surface.target == -Voyage.width)
         surface.steer(0)
         for _ in 0..<1200 {
-            if surface.finished || surface.distance >= 94 { break }
+            if surface.finished || surface.distance >= 125 { break }
             _ = surface.step(1.0/120,gear:b)
         }
-        precondition(surface.distance >= 94 && !surface.finished)
+        precondition(surface.distance >= 125 && !surface.finished)
         precondition(surface.jumpWindow)
         var steeredClear = surface
         steeredClear.x = 5
         precondition(!steeredClear.jumpWindow)
         var slowing = surface
-        slowing.distance = 104.7
+        slowing.distance = 133.7
         slowing.speed = 4.1
         precondition(!slowing.jumpWindow, "The jump itself would end this slow ride")
         var flying = surface
@@ -200,6 +200,8 @@ struct Checks {
         air(isolated)
         isolated.removePersistentDomain(forName:suite)
         surf(isolated)
+        isolated.removePersistentDomain(forName:suite)
+        speedRides(isolated)
         isolated.removePersistentDomain(forName:suite)
         crashes(isolated)
         isolated.removePersistentDomain(forName:suite)

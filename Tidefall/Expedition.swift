@@ -75,6 +75,33 @@ struct World {
 }
 
 extension Voyage {
+    // One takeoff per 60 m turn. Reefs flank the arc instead of requiring
+    // another jump as the board lands. A full-width wall owns its whole turn.
+    static func jumpCenter(_ turn: Int) -> Double {
+        if turn == 1 { return 72 }
+        return Double(turn*60 + (turn.isMultiple(of:2) ? 20 : 17))
+    }
+
+    static func reefGate(_ route: inout [Mark], level: Level, turn: Int, from: Double, lane: Double,
+                         gap: Double, radius: Double) {
+        let z = jumpCenter(turn)
+        let start = Double(turn*60-10)
+        let t = (z-start)/60
+        let line = turn == 1 ? 0 : from + (lane-from)*t
+        let gold = level.forks.first { $0.exit == start }?.goldX ?? from
+        let returnLine = gold + (lane-gold)*t
+        for side in [-1.0,1.0] {
+            // Leave room for the slalom, the coin trail and the crossing
+            // back from the gold channel on the opposite bank.
+            let margin = turn == 1 ? 2.45 : 1.1
+            let edge = max(side*line,side*returnLine)
+            let x = side * max(side*lane + gap,edge + radius + margin)
+            if abs(x) <= width+0.6 {
+                route.append(Mark(.reef,x,z,radius))
+            }
+        }
+    }
+
     // Build once. Sorting and placing the route inside the physics loop would
     // waste time on the water, particularly on the tighter last few levels.
     static let expeditions: [[Mark]] = Level.allCases.map { level in
@@ -86,7 +113,7 @@ extension Voyage {
             let z = Double(i*60)
             let from = world.lanes[max(0,i-1)]
             let crossing = world.barriers.contains(i)
-            let middle = z + (i.isMultiple(of:2) ? 20 : 17)
+            let middle = jumpCenter(i)
             if crossing {
                 let slope = (lane-from)/60
                 trail(&route,center:middle,x:from + (middle-z+10)*slope,slope:slope)
@@ -104,16 +131,11 @@ extension Voyage {
             if let fork = level.forks.first(where: { $0.exit == z+50 }) {
                 route.append(Mark(.reef,fork.goldX,fork.rockZ,Fork.radius-0.36))
             } else if level == .ruins && i == 13 {
-                // A late jump over the old 828 m reef landed against the
-                // 860 m wall. Put the reef beside the 797 m coin arc instead.
+                // The Aqueduct has a single pillar to the right of its coins.
                 route.append(Mark(.reef,0,middle,1.31+0.04*level.difficulty))
-            } else if i > 0 {
-                // Paired outcrops tighten from a broad bend to a narrow gate.
-                // Leave a continuous safe line down the middle of the current.
-                let gap = 5.35 - 0.19*level.difficulty
-                for side in [-1.0,1.0] where abs(lane+side*gap) <= Self.width+0.6 {
-                    route.append(Mark(.reef,lane+side*gap,z+47+side*1.4,1.31+0.04*level.difficulty))
-                }
+            } else if i > 0 && !crossing {
+                reefGate(&route,level:level,turn:i,from:from,lane:lane,
+                         gap:5.35-0.19*level.difficulty,radius:1.31+0.04*level.difficulty)
             }
             let side = i.isMultiple(of:2) ? 1.0 : -1
             route.append(Mark(.headland,side*(15+Double(i%3)),z+7,2.8+Double(i%4)*0.54))

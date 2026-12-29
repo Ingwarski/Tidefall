@@ -1,7 +1,7 @@
 import Foundation
 
 extension Level {
-    static let coastLanes: [Double] = [0, -4, 3, 5, -2, -5, 1, 5, 0, -4, 2, 5, -3, 0, 4, -4, -1, 5, 2, -5, 0, 4, -3, 3, 0]
+    static let coastLanes: [Double] = [0, -4, 3, 5, -2, -5, 1, 5, 0, -4, 2, 5, -3, 0, 4, -4, -1, -4, 2, -5, 0, 4, -3, 3, 0]
     static let iceLanes: [Double] = [0, 4, 1, -4, -4, 2, 5, -2, -5, 1, 5, 0, 0,
                                -5, -2, 5, 2, -5, 0, 4, 4, -2, -5, 1, 0]
 }
@@ -10,7 +10,11 @@ extension Level {
 // downstream current. The gold channel cuts across the inside of the bend.
 struct Fork {
     let exit, safeX, goldX: Double
-    var rockZ: Double { exit - 20 }
+    // Place the rock in the same jump slot as the other turns. Spread
+    // the six-metre shortcut over the longer channel that follows it.
+    static let length = 35.0
+    static let saving = 6.0
+    var rockZ: Double { exit - Self.length }
     var entrance: Double { exit - 54 }
     static let radius = 2.25
 
@@ -140,12 +144,11 @@ extension Voyage {
     var wakeAmber: Int { Int(wakeMetres) / Self.wakeInterval * wakeReward }
     var shortcutAmber: Int { shortcuts * shortcutReward }
 
-    // The shortcut compresses 20 metres of course into 14 metres of travel,
-    // without teleporting the rider or skipping any intervening pickups.
+    // Compress the gold channel without skipping intervening pickups.
     var forwardSpeed: Double {
         guard !finished else { return 0 }
         let burst = 4.5 * min(1, perfectFlash)
-        return (speed + burst) * (onShortcut ? 20.0/14 : 1)
+        return (speed + burst) * (onShortcut ? Fork.length/(Fork.length-Fork.saving) : 1)
     }
 
     var shortcutJump: Bool {

@@ -92,10 +92,10 @@ extension Checks {
         // jump-and-steer prompt must really offer a way through on starter gear.
         var dodge = Voyage()
         dodge.launch(1,gear:Journal())
-        dodge.distance = 338
+        dodge.distance = 304
         dodge.speed = 36
         dodge.vertical = 0
-        dodge.passed = dodge.marks.prefix { $0.z <= 338 }.count
+        dodge.passed = dodge.marks.prefix { $0.z <= 304 }.count
         precondition(dodge.animalWarning?.direction == 1 && dodge.jumpWindow)
         precondition(dodge.jump())
         dodge.steer(-5)
@@ -133,7 +133,7 @@ extension Checks {
             }
             let result = game.ride
             precondition(game.screen == .logbook && result.crash == cause && !game.canAdvance)
-            precondition(result.distance == (cause == .reef ? 106 : cause == .animal ? 352 : 260))
+            precondition(result.distance == (cause == .reef ? 135 : cause == .animal ? 352 : 260))
             precondition(result.haul > 0 && game.book.bank == before + result.haul && game.book.passages == 0)
             let saved = game.book
             precondition(saved.best(for:level) == Int(result.distance) && Journal.load(defaults) == saved)

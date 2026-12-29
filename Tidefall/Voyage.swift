@@ -145,8 +145,7 @@ struct Voyage {
     static func placeCoins(in list: inout [Mark], turn: Int, from: Double, to: Double) {
         guard !turn.isMultiple(of:2) else { return }
         let slope = turn == 1 ? 0 : (to - from)/60
-        let center = turn == 1 ? 72.0 : Double(turn*60 + 17)
-        trail(&list,center:center,x:from + 27*slope,slope:slope)
+        trail(&list,center:jumpCenter(turn),x:from + 27*slope,slope:slope)
     }
 
     static let course: [Mark] = {
@@ -164,13 +163,20 @@ struct Voyage {
             list.append(Mark(.current, lane, z + 50))
             let side = i % 2 == 0 ? 1.0 : -1.0
             if let fork = Level.coast.forks.first(where: { $0.exit == z+50 }) {
+                // The opening trail needs a landing before the first reef.
+                // Leave the turquoise route open on the right of the rock.
+                if i == 2 { list.append(Mark(.reef,0,fork.rockZ,1.37)) }
                 list.append(Mark(.reef, fork.goldX, fork.rockZ, Fork.radius-0.36))
-            } else if i > 0 {
+            } else if i > 2 {
                 let blocked = lane == 0 ? side*4 : (abs(lane) >= 3 ? 0 : (lane < 0 ? 4.0 : -4.0))
-                list.append(Mark(.reef, blocked, z + 46, 1.2 + Double(i%3)*0.17))
+                let center = jumpCenter(i)
+                let line = from + (lane-from)*(center-z+10)/60
+                let limit = 1.2 + Double(i%3)*0.17
+                let rock = blocked < lane ? min(blocked,line-limit-1.1) : max(blocked,line+limit+1.1)
+                list.append(Mark(.reef,rock,center,limit))
                 let outer = lane >= 0 ? -6.2 : 6.2
-                if i > 6 && i%3 != 0 && abs(outer-blocked) > 4.0 {
-                    list.append(Mark(.reef, outer, z + 50, 1.6))
+                if i > 6 && i%3 != 0 && abs(outer-rock) > 4.0 && abs(outer-line) > 2.7 {
+                    list.append(Mark(.reef,outer,center,1.6))
                 }
             }
             list.append(Mark(.headland, side * (15 + Double(i%4)), z + 21, 3.0 + Double(i%5)))
@@ -203,15 +209,9 @@ struct Voyage {
                 }
                 if let fork = Level.ice.forks.first(where: { $0.exit == z+50 }) {
                     list.append(Mark(.reef, fork.goldX, fork.rockZ, Fork.radius-0.36))
-                } else {
-                    // Alternating floes frame the safe line and tighten toward the finish.
-                    let gap = 4.95 - Double(i)*0.025
-                    for side in [-1.0,1.0] {
-                        let x = lane + side*gap
-                        if abs(x) <= Voyage.width {
-                            list.append(Mark(.reef, x, z+47+side*2, 1.35+Double(i%3)*0.12))
-                        }
-                    }
+                } else if i > 0 {
+                    reefGate(&list,level:.ice,turn:i,from:from,lane:lane,
+                             gap:4.95-Double(i)*0.025,radius:1.35+Double(i%3)*0.12)
                 }
             }
             let side = i.isMultiple(of:2) ? 1.0 : -1.0
@@ -319,7 +319,8 @@ struct Voyage {
             if ahead > 0.78*(speed - 1.4) { break }
             if mark.kind == .shelf && ahead > takeoffLead { continue }
             // Use the gold lane's timing instead of flashing a normal reef cue first.
-            if mark.kind == .reef, mark.z == upcomingFork?.rockZ, !shortcutJump { continue }
+            if mark.kind == .reef, let fork = upcomingFork,
+               mark.z == fork.rockZ, mark.x == fork.goldX, !shortcutJump { continue }
             if (mark.kind == .reef || mark.kind == .shelf) && ahead >= 0.2*speed &&
                 abs(x-mark.x) < mark.size+0.36 { return mark.kind }
         }
