@@ -9,6 +9,7 @@ struct OceanFrame {
     float4 wake;      // first current, start X, end X, half-width
     float4 landscape; // current and next waterlines, current and next sunlight X
     float4 lanes;     // safe and gold radii, current and next camera anchors
+    float4 encounter; // crossing, tail X, swimming direction, board radius
 };
 
 struct Ray {
@@ -128,7 +129,10 @@ static float3 bay(texture2d<float> coast, float2 p, constant OceanFrame &f, Sea 
         float body = smoothstep(-14.0,-10.0,z) * (1.0-smoothstep(64.0,68.0,z));
         float center = mix(f.wake.y,f.wake.z,smoothstep(0.0,55.0,z));
         float distance = abs(at.x-center + 0.33*wave + 0.16*sin(z*1.3-t*2.9) + 0.1*sin(z*3.1+t*1.5));
-        float edge = distance-f.wake.w;
+        // Pin the animal-facing edge to the last safe line through the
+        // crossing. The wake opens back up behind the tail.
+        float tail = (at.x-f.encounter.y)*f.encounter.z + f.encounter.w;
+        float edge = max(distance-f.wake.w, tail - max(0.0,at.y-f.encounter.x)*0.56);
         float lane = (1.0-smoothstep(-0.18,0.4,edge))*body;
         float crest = 0.5 + 0.5*sin(z*2.6-t*5.5-1.8*distance+4*chop);
         float foam = smoothstep(0.24,0.83,crest+wave*2.3) * exp(-abs(edge+0.17)*3.8);

@@ -121,18 +121,24 @@ extension Checks {
             _ = ride.step(dt,gear:gear)
             precondition(ride.reefs == 1 && ride.finished && ride.crash == .reef && ride.speed == 0)
         }
-        // Guard rails still reduce a missed barrier's speed penalty.
+        // Guard rails extend the countdown at both slow and capped speeds.
+        // They must never turn an early warning into a premature takeoff cue.
         let shelf = Voyage.iceCourse.first { $0.kind == .shelf }!
-        func impactSpeed(_ gear: Journal) -> Double {
-            var ride = approach(shelf.z,x:shelf.x,gear:gear,level:.ice)
-            _ = ride.step(dt,gear:gear)
-            precondition(ride.impact > 0 && !ride.finished && ride.crash == nil && ride.shelvesCleared == 0)
-            return ride.speed
+        for rank in 0...4 {
+            var board = Journal()
+            board.rig[Gear.guardRails.rawValue] = rank
+            for speed in [20.0, 35.0] {
+                let limit = (speed == 20 ? 42 : 60) + 5*rank
+                var ride = approach(shelf.z,x:0,gear:board,level:.ice)
+                ride.speed = speed
+                for ahead in [limit+1,limit,24,9] {
+                    ride.distance = shelf.z-Double(ahead)
+                    ride.passed = ride.marks.prefix { $0.z <= ride.distance }.count
+                    precondition(ride.shelfWarning == ((24...limit).contains(ahead) ? ahead : nil))
+                    precondition(ride.shelfAhead == (ahead == 9))
+                }
+            }
         }
-        let delta = 29 - (0.66 + 29*29*0.00135)*dt
-        let fullLoss = delta - impactSpeed(Journal())
-        precondition(fullLoss > 0)
-        precondition(abs((delta - impactSpeed(upgraded)) / fullLoss - 0.40) < 0.0001)
         print("PASS sequential coin trails, late and missed jumps, single credit, magnet, springs and guard rails")
     }
 
@@ -185,6 +191,7 @@ extension Checks {
         }
         let ride = game.ride
         precondition(game.screen == .logbook && ride.arrived && ride.longest == 25 && ride.reefs == 0, "\(level) \(rank) at \(ride.distance), chain \(ride.longest), impacts \(ride.reefs)")
+        precondition(ride.shelvesCleared == level.barrierCount && ride.crash == nil)
         precondition(jumps == expectedTrails(level) && ride.airCoins == 5*jumps)
         precondition(game.book.bank == bank + ride.haul && ride.coinAmber == (10+rank)*jumps)
         print("PASS", level.title, "gear rank", rank, "collected", ride.airCoins, "coins on cue, chain", ride.longest)

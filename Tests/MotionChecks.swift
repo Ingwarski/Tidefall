@@ -130,6 +130,22 @@ enum MotionChecks {
                 ride.distance = 350
                 scene = Camera(run:ride,time:8,title:false,tension:0,quiet:false,w:844,h:390)
                 precondition(scene.frame.wake.w == Float(ride.wakeWidth))
+                let animal = ride.wakes[0]
+                precondition(scene.frame.encounter.x == Float(animal.crossing))
+                precondition(scene.frame.encounter.y == Float(animal.tail))
+                precondition(scene.frame.encounter.z == Float(animal.direction))
+                precondition(scene.frame.encounter.w == Float(Wake.boardRadius))
+                for wave in ride.wakes {
+                    for offset in [-75.0,-30,-16,-4,0,4] {
+                        let z = wave.crossing+offset
+                        let center = wave.x(at:z)
+                        precondition(!wave.obscuresWake(x:center,at:z))
+                        if offset < 0 {
+                            let reef = ride.marks.last { $0.kind == .reef && $0.z < wave.crossing }!
+                            precondition(wave.depth(at:z) > reef.z-z)
+                        }
+                    }
+                }
             }
             checkCenter(level)
             checkCoinLift(level)

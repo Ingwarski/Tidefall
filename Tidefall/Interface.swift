@@ -382,7 +382,6 @@ struct TidefallView: View {
         // In a fast sequence, never leave the previous reward or impact
         // covering the moment when the player should jump for the next trail.
         if cue?.takeoff != true {
-            if ride.impact > 0 { return ("Impact  ·  Speed lost", .pearl) }
             if ride.onShortcut { return ("Stay between the gold buoys", .gold) }
             if let fork = ride.upcomingFork, ride.distance < fork.rockZ {
                 if ride.jumping && ride.distance > fork.entrance && abs(ride.x-fork.goldX) < Fork.radius {
@@ -439,6 +438,7 @@ struct TidefallView: View {
                 switch game.ride.crash {
                 case .reef: heading(level.isPolar ? "Ice floe collision" : "Reef collision")
                 case .animal: heading("Animal collision")
+                case .barrier: heading("\(level.barrierName) collision")
                 case nil: heading(game.ride.arrived ? success : (game.newRecord ? "Personal best" : "Ride complete"))
                 }
                 Text("\(Int(game.ride.distance)) m").font(.system(size:compact ? 46 : 62,weight:.medium,design:.serif))
@@ -508,9 +508,9 @@ struct TidefallView: View {
                         tip("arrow.up", game.hasKeyboard ? "Jump reefs with Space, ↑ or W. Reach 1,500 m." : "Tap or swipe up to clear reefs. Reach 1,500 m.")
                     }
                     tip("circle.inset.filled","Jump for \(Voyage.coinValue) amber per coin. Land on turquoise for speed.")
-                    tip("exclamationmark.triangle",level.isPolar ? "Ice floes and animals end your ride on contact." : "Reefs and animals end your ride on contact.")
+                    tip("exclamationmark.triangle","A hit on a rock, barrier or animal ends your ride.")
                     tip("arrow.triangle.branch","Jump between the gold buoys for \(game.book.shortcutReward) amber.")
-                    tip("water.waves","Ride the creature’s blue wake for \(game.book.wakeReward) amber every \(Voyage.wakeInterval) m.")
+                    tip("water.waves","Stay in the blue wake for \(game.book.wakeReward) amber every \(Voyage.wakeInterval) m.")
                 }.font(.system(size:compact ? 15 : 17,weight:.medium))
             default: EmptyView()
             }

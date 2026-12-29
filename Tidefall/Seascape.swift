@@ -125,7 +125,7 @@ private extension CGContext {
 
 struct OceanFrame {
     let zone: Int
-    let optics, movement, viewport, fork, wake, landscape, lanes: SIMD4<Float>
+    let optics, movement, viewport, fork, wake, landscape, lanes, encounter: SIMD4<Float>
 }
 
 struct Seascape: View {
@@ -223,7 +223,9 @@ struct Camera {
             landscape:SIMD4(Float(Artwork.waterlines[bay]),Float(Artwork.waterlines[next]),
                             Float(Artwork.suns[bay]),Float(Artwork.suns[next])),
             lanes:SIMD4(Float(run.currentRadius),Float(Fork.radius),
-                        bay < 6 ? anchors[bay] : 0.5,next < 6 ? anchors[next] : 0.5))
+                        bay < 6 ? anchors[bay] : 0.5,next < 6 ? anchors[next] : 0.5),
+            encounter:swell.map { SIMD4(Float($0.crossing),Float($0.tail),Float($0.direction),
+                                        Float(Wake.boardRadius)) } ?? .zero)
     }
     func coast(_ c: CGContext) {
         c.interpolationQuality = .high
@@ -282,7 +284,7 @@ struct Camera {
         drift(c)
         if !quiet && !polar { flight(c) }
         if !title {
-            var animal = run.wakes.first { run.distance > $0.start-82 && run.distance < $0.crossing+3 }
+            var animal = run.wakes.first { run.distance > $0.start-82 && run.distance < $0.crossing+8 }
             for fork in run.forks where fork.exit >= run.distance && fork.entrance-run.distance < 90 {
                 gate(c,fork)
             }
@@ -902,7 +904,7 @@ private extension Camera {
     }
 
     func depth(of wave: Wake) -> Double {
-        wave.crossing-run.distance
+        wave.depth(at:run.distance)
     }
 
     func giant(_ c: CGContext, _ wave: Wake) {
@@ -915,15 +917,15 @@ private extension Camera {
         let height = length * Double(creature.height)/Double(creature.width)
         // Rise from the water, then settle at the precise silhouette used by
         // the collision check. A close pass carries the animal behind the rider.
-        let t = min(1,max(0,depth/99))
+        let t = min(1,max(0,(wave.crossing-run.distance)/96))
         let dive = max(0,(t-0.56)/0.44)
-        let lift = Wake.waterline*length/1254 + height*(0.19*sin(.pi*t)-0.84*dive*dive)
-        let pitch = -0.12*sin(.pi*t)
+        let lift = Wake.waterline*length/1254 + height*(0.19*sin(.pi*t)-0.84*dive*dive+0.046*sin(28*t))
+        let pitch = -0.12*sin(.pi*t) + 0.045*sin(t*29)
         guard lift > -0.3 else { return }
         c.saveGState()
         c.translateBy(x:p.x,y:p.y)
         c.scaleBy(x:side*unit,y:animalVerticalScale(depth:depth))
-        c.setAlpha(min(1,max(0,(lift+0.3)/1.2))*min(1,(depth+3)/2))
+        c.setAlpha(min(1,max(0,(lift+0.3)/1.2))*min(1,(depth+2.56)/1.65))
         let shadow = max(0, min(1,lift/4))
         c.color(0.025,0.09,0.1,0.63*shadow)
         c.oval(-2,0,length*0.49,0.45)

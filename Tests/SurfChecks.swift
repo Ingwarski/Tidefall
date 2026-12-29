@@ -112,9 +112,11 @@ extension Checks {
                 precondition(away.wakeMetres == 0 && airborne.wakeMetres == 0)
                 advance(&riding, to: wake.start + 6)
                 precondition(riding.speed > away.speed && riding.ridingWake)
+                let barriers = course.marks.filter { $0.kind == .shelf && (wake.start...wake.end).contains($0.z) }
                 while riding.distance < wake.end {
                     precondition(!riding.finished && riding.time < 10)
                     riding.steer(wake.x(at: min(wake.end, riding.distance + 5)))
+                    if riding.shelfAhead { precondition(riding.jump()) }
                     let before = riding
                     _ = riding.step(dt, gear: gear)
                     let reward = Int(riding.wakeMetres / 12) * 2
@@ -123,6 +125,7 @@ extension Checks {
                         precondition(riding.earned - before.earned == reward - before.wakeAmber)
                     }
                 }
+                precondition(!riding.finished && riding.crash == nil && riding.shelvesCleared == barriers.count)
                 precondition(riding.wakeMetres >= 24)
                 let total = riding.wakeMetres
                 advance(&riding, to: wake.end + 5)
@@ -183,6 +186,7 @@ extension Checks {
         }.count
         precondition(ride.perfectLandings > 0 && ride.shortcuts == 3 && ride.wakeMetres > 200-41*Double(interrupted),
                      "\(level) perfect \(ride.perfectLandings), cuts \(ride.shortcuts), wake \(ride.wakeMetres)")
+        precondition(ride.shelvesCleared == level.barrierCount && ride.crash == nil)
         precondition(ride.shortcutAmber == 36 && game.book.bank == ride.haul)
         print("PASS",level.title,ride.perfectLandings,"perfect landings,",ride.shortcuts,"shortcuts,",
               Int(ride.wakeMetres),"wake metres, chain",ride.longest)

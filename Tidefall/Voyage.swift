@@ -1,7 +1,7 @@
 import Foundation
 
 enum Screen { case harbor, drawing, riding, paused, outfitter, logbook, guide, settings }
-enum Crash { case reef, animal }
+enum Crash { case reef, animal, barrier }
 enum Signal: Equatable { case spring, leap, settle, amber, current, rock, landfall, purchase, perfect, shortcut, breach }
 enum Gear: Int, CaseIterable {
     // The first six positions must keep their original save indices.
@@ -16,7 +16,7 @@ enum Gear: Int, CaseIterable {
         case .fin: return ("Fin","wind","Sharper turns")
         case .springs: return ("Springs","arrow.up.to.line","Jump 10% higher")
         case .magnet: return ("Magnet","scope","+0.5 m pickup range")
-        case .guardRails: return ("Guard rails","shield.lefthalf.filled","−15% barrier loss")
+        case .guardRails: return ("Guard rails","shield.lefthalf.filled","+5 m barrier warning")
         case .keel: return ("Keel","arrow.triangle.turn.up.right.diamond","−20% turn drag")
         case .trimmer: return ("Trim tabs","arrow.left.and.right","+0.3 m current reach")
         case .grip: return ("Deck grip","target","+0.25 m landing aim")
@@ -305,8 +305,8 @@ struct Voyage {
         guard level.barrierCount > 0, !finished, altitude == 0, vertical == 0, speed > 4.6 else { return nil }
         for mark in marks[passed...] {
             let ahead = mark.z - distance
-            if ahead > min(60, 2.1 * speed) { break }
-            if mark.kind == .shelf && ahead > takeoffLead { return Int(ceil(ahead)) }
+            if ahead > min(60, 2.1 * speed) + 5*Double(rig.rank(.guardRails)) { break }
+            if mark.kind == .shelf { return ahead > takeoffLead ? Int(ceil(ahead)) : nil }
         }
         return nil
     }
@@ -406,27 +406,18 @@ struct Voyage {
             onShortcut = false
         }
         distance = min(Self.goal, distance + forwardSpeed*dt)
-        // Each animal crosses open water between the first pad and the next
-        // pickup. The foam alongside it stays safe, even on a fully geared board.
+        // The animal crosses two metres beyond the first pad. Check its
+        // actual silhouette before crediting another step of wake riding.
         if let animal = activeWake, previous < animal.crossing, distance >= animal.crossing,
            animal.touches(x, altitude:altitude) {
             return wipeout(.animal,at:animal.crossing)
-        }
-        if let wake {
-            let prior = wakeAmber
-            wakeMetres += min(wake.end, distance) - previous
-            if wakeAmber > prior {
-                earned += wakeAmber - prior
-                glint = 0.28
-                cues.append(.amber)
-            }
         }
         for wave in wakes where previous < wave.start-38 && distance >= wave.start-38 {
             cues.append(.breach)
         }
         if landedJump { checkLanding(&cues) }
         let route = marks
-        while passed < route.count, route[passed].z <= distance {
+        while !finished, passed < route.count, route[passed].z <= distance {
             let m = route[passed]
             passed += 1
             let error = abs(x-m.x)
@@ -485,15 +476,22 @@ struct Voyage {
                     break
                 }
                 reefs += 1
-                if m.kind == .reef { return cues + wipeout(.reef,at:m.z) }
-                impact = 0.65
-                chain = 0
-                let reduction = 0.15 * Double(gear.rank(.guardRails))
-                speed = max(0, speed - (speed*0.26 + 1.6)*(1-reduction))
-                cues.append(.rock)
+                cues += wipeout(m.kind == .shelf ? .barrier : .reef,at:m.z)
             default: break
             }
         }
+        // Measure only the distance actually travelled, after any impact
+        // truncated this step. A bonus just beyond the barrier is out of reach.
+        if let wake {
+            let prior = wakeAmber
+            wakeMetres += min(wake.end, distance) - previous
+            if wakeAmber > prior {
+                earned += wakeAmber - prior
+                glint = 0.28
+                cues.append(.amber)
+            }
+        }
+        if finished { return cues }
         if speed < 3.5 || arrived {
             finished = true
             speed = 0

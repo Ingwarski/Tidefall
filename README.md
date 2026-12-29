@@ -6,13 +6,19 @@ Ride ten 1,500-metre crossings on a prehistoric surfboard. Follow the amber trai
 
 ## Avoid collisions
 
-**A reef, an ice floe or a sea creature ends your ride on contact.** The result screen tells you what you hit, banks the amber you earned and saves your best distance. Press **Enter** to return to that harbor for another try.
+**Hitting a reef, ice floe, full-width barrier or sea creature ends your ride immediately.** The result screen tells you what you hit, banks the amber you earned and saves your best distance. Press **Enter** to return to that harbor for another try.
 
-Steer around reefs or jump clear. When a creature surfaces, follow the warning arrow toward the blue wake. If a reef blocks the way, jump and steer in the direction of the arrow. You can ride the foam safely. Full-width barriers marked with upward chevrons, such as fallen trees and ice shelves, still cost speed if you miss the jump.
+Steer around reefs or jump clear. When a creature surfaces, follow the warning arrow toward the blue wake. If a reef blocks the way, jump and steer in the direction of the arrow. Aim for the middle of the foam. The animals swim alongside you and skim the edge of the wake. On the last course, moving just 1.18 m from the center toward the animal puts your rail at its tail.
+
+Amber chevrons mark a full-width barrier. Jump on the cue to clear it. Upgraded Guard rails give you an earlier countdown. You still need to jump.
 
 | Find the clear side | After a collision |
 | --- | --- |
 | ![The warning points toward the wake as an elasmosaur crosses](Preview/AnimalWarning.jpg) | ![A reef ends the ride at 106 m and banks the amber](Preview/ReefCrash.jpg) |
+
+| Skimming past a mosasaur | Missing the first ice shelf |
+| --- | --- |
+| ![The mosasaur fin passes close beside the blue wake](Preview/NearFin.jpg) | ![The first ice shelf ends the ride after 260 m](Preview/BarrierCrash.jpg) |
 
 ## Choose your crossing
 
@@ -79,7 +85,7 @@ Your first upgrade adds jade inlays to the Driftwood board. The rails and deck c
 | --- | --- |
 | Springs | Jump 10% higher with the same time in the air. |
 | Magnet | Reach 0.5 m farther sideways for coins and amber. You still have to jump for coins. |
-| Guard rails | Lose 15% less speed when hitting a full-width barrier. |
+| Guard rails | See the barrier countdown 5 m sooner. |
 | Sling | Launch 2 m/s faster. |
 | Hull | Reduce water drag by 7.5%. |
 | Fin | Turn more sharply and increase maximum lateral speed by 1.7 m/s. |
@@ -146,9 +152,9 @@ The [iOS workflow](.github/workflows/ios.yml) is set up for public main-branch p
 
 On a Mac with current Swift command-line tools, run these scripts from the repository root.
 
-- `bash Tests/check.sh` exercises keyboard and touch controls, all ten courses, full shortcut and wake runs, precision landing windows, sequential coin pickups at starting and maximum gear ranks, fatal reef and animal contacts, safe wake edges, shelf timing and rewards, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
+- `bash Tests/check.sh` exercises keyboard and touch controls, all ten courses, full shortcut and wake runs, precision landing windows, sequential coin pickups at starting and maximum gear ranks, fatal reef, barrier and animal contacts, safe wake edges, shelf timing and rewards, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
 - `bash Tests/motion.sh` checks the Metal renderer on a Mac with a GPU. It holds time still, changes distance and measures the direction of water and shoreline movement in all 30 regions.
-- `bash Tests/capture.sh` renders 96 screen states in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
+- `bash Tests/capture.sh` renders 99 screen states in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
 - `bash Tests/preview.sh` builds **Tidefall Preview.app** for the current Mac. Move any previous preview aside before rebuilding.
 
 The Mac preview uses the same SwiftUI game and Metal ocean as iOS. It compiles the bundled shader while the harbor is showing. Haptics are available on supported iOS hardware. The simulator and real hardware are still needed to qualify touch response, frame pacing, speaker mix and interruptions. The generated `.build` directory and local preview app are disposable after testing.

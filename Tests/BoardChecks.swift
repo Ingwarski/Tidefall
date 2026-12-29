@@ -68,7 +68,7 @@ extension Checks {
         var pad = run(.booster,0,49.9)
         advance(&pad,to:50)
         let drag = turnCost(0)
-        let wake = Level.coast.wakes[0]
+        let wake = Level.coast.wakes[1] // Mid-channel, with room to test the widest foil.
         for rank in 1...4 {
             // Probe halfway across the extra reach of exactly one rank.
             let edge = Double(rank) - 0.5
@@ -81,7 +81,9 @@ extension Checks {
                 precondition(grip.perfectCue == inside && grip.jump())
                 advance(&grip,to:53)
                 precondition(grip.perfectLandings == (inside ? 1 : 0))
-                var foil = run(.foil,test,wake.start,wake.from + Wake.halfWidth + 0.35*edge)
+                // Hydrofoils extend the open side of the wake. The animal
+                // occupies its opposite edge until the board passes it.
+                var foil = run(.foil,test,wake.start,wake.from - wake.direction*(Wake.halfWidth + 0.35*edge))
                 advance(&foil,to:wake.start + 6)
                 precondition(inside ? foil.wakeMetres >= 6 : foil.wakeMetres == 0)
             }

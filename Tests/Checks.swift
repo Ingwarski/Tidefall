@@ -184,6 +184,7 @@ struct Checks {
         print("PASS",clips.count,"instrument and effect buffers with bounded signal and clean endpoints")
     }
     @MainActor static func main() {
+        setbuf(stdout,nil)
         let suite = "Tidefall.Test.\(UUID().uuidString)"
         let isolated = UserDefaults(suiteName:suite)!
         defer { isolated.removePersistentDomain(forName:suite) }

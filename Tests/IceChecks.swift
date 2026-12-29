@@ -2,30 +2,50 @@ import Foundation
 
 extension Checks {
     @MainActor static func ice(_ defaults: UserDefaults) {
-        for shelf in Voyage(level:.ice).marks where shelf.kind == .shelf {
-            for x in [-Voyage.width, 0, Voyage.width] {
-                var ride = Voyage(level:.ice)
-                ride.distance = shelf.z - 42
-                ride.speed = 30
-                ride.x = x
-                ride.target = x
-                ride.passed = ride.marks.prefix { $0.z <= ride.distance }.count
-                precondition(ride.shelfWarning == 42 && !ride.shelfAhead)
-                ride.distance = shelf.z - 13
-                ride.passed = ride.marks.prefix { $0.z <= ride.distance }.count
-                precondition(ride.shelfWarning == nil && ride.shelfAhead)
-                var jumped = ride
-                precondition(jumped.jump() && !jumped.jumpWindow && jumped.shelfWarning == nil)
-                for _ in 0..<60 {
-                    _ = ride.step(1.0/120,gear:Journal())
-                    _ = jumped.step(1.0/120,gear:Journal())
+        // Every full-width hazard must stop the ride at its crossing plane,
+        // even with all gear equipped and the board at the edge of the course.
+        var barriers = 0
+        for level in Level.allCases {
+            for shelf in Voyage(level:level).marks where shelf.kind == .shelf {
+                barriers += 1
+                for rank in [0,4] {
+                    var board = Journal()
+                    board.rig = Array(repeating:rank,count:Gear.allCases.count)
+                    for x in [-Voyage.width,0,Voyage.width] {
+                        var ride = Voyage(level:level)
+                        ride.launch(1,gear:board)
+                        ride.vertical = 0
+                        ride.speed = 30
+                        ride.x = x
+                        ride.steer(x)
+                        ride.distance = shelf.z - 42
+                        ride.passed = ride.marks.prefix { $0.z <= ride.distance }.count
+                        precondition(ride.shelfWarning == 42 && !ride.shelfAhead)
+                        ride.distance = shelf.z - 13
+                        ride.passed = ride.marks.prefix { $0.z <= ride.distance }.count
+                        precondition(ride.shelfWarning == nil && ride.shelfAhead)
+                        var jumped = ride
+                        precondition(jumped.jump() && !jumped.jumpWindow && jumped.shelfWarning == nil)
+                        var hits = 0
+                        for _ in 0..<60 {
+                            if ride.step(1.0/120,gear:board).contains(.rock) { hits += 1 }
+                            _ = jumped.step(1.0/120,gear:board)
+                        }
+                        precondition(hits == 1 && ride.impact > 0 && ride.crash == .barrier)
+                        precondition(ride.finished && !ride.arrived && ride.distance == shelf.z && ride.speed == 0)
+                        precondition(ride.shelvesCleared == 0 && !ride.jump() && ride.step(1.0/120,gear:board).isEmpty)
+                        // Some barriers cut through a wake. The grounded rider
+                        // keeps any wake earnings up to the moment of impact.
+                        precondition(ride.earned == ride.wakeAmber)
+                        precondition(!jumped.finished && jumped.crash == nil && jumped.distance > shelf.z)
+                        precondition(jumped.impact == 0 && jumped.clearedShelf && jumped.shelvesCleared == 1)
+                        precondition(jumped.earned == Voyage.shelfBonus + rank + jumped.coinAmber)
+                    }
                 }
-                precondition(ride.impact > 0 && ride.speed < jumped.speed && ride.shelvesCleared == 0)
-                precondition(jumped.impact == 0 && jumped.clearedShelf && jumped.shelvesCleared == 1)
-                precondition(jumped.earned == ride.earned + Voyage.shelfBonus + jumped.coinAmber)
             }
         }
-        print("PASS shelf warnings, jump timing, hit penalty and bonus across the full channel")
+        precondition(barriers == 63)
+        print("PASS",barriers,"barriers, fatal hits and rewarded jumps at both edges and center, starter and max gear")
         let game = Session(store: defaults, audible: false)
         var now = 100.0
         func advance(_ count: Int) {
