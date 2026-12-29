@@ -64,7 +64,9 @@ final class OceanRenderer {
         encoder.setRenderPipelineState(pipeline)
         encoder.setFragmentTexture(currentBay, index: 0)
         encoder.setFragmentTexture(nextBay, index: 1)
-        withUnsafeBytes(of: (frame.optics, frame.movement, frame.viewport, frame.fork, frame.wake, frame.landscape, frame.lanes, frame.encounter)) { bytes in
+        let uniforms = (frame.optics, frame.movement, frame.viewport, frame.fork, frame.wake,
+                        frame.landscape, frame.lanes, frame.encounter, frame.atmosphere)
+        withUnsafeBytes(of: uniforms) { bytes in
             encoder.setFragmentBytes(bytes.baseAddress!, length: bytes.count, index: 0)
         }
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)

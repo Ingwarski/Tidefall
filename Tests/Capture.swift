@@ -23,8 +23,11 @@ enum Capture {
         }
         frame("Harbor")
         frame("Tablet",1024,768,1)
+        frame("Portrait",768,1024,1)
         s.show(.guide)
         frame("Guide",568,320)
+        s.advancedTips = true
+        frame("Advanced",568,320)
         s.back()
         s.beginDraw()
         s.tension = 0.97
@@ -90,10 +93,10 @@ enum Capture {
         position(123,4)
         frame("IceFork",568,320)
         position(335,2)
-        frame("Mosasaur",1024,768,1)
+        frame("Octopus",1024,768,1)
         let firstAnimal = s.ride.wakes[0]
         position(firstAnimal.crossing-1,firstAnimal.from)
-        frame("NearFin")
+        frame("NearTentacle")
         position(firstAnimal.crossing-0.1,firstAnimal.tail-0.6)
         s.ride.altitude = 2.4
         frame("FinTablet",1024,768,1)
@@ -177,7 +180,7 @@ enum Capture {
         precondition(s.ride.jumpWindow && s.ride.animalWarning?.direction == 1)
         frame("ReefAndAnimal",568,320)
         position(338,-5)
-        frame("Elasmosaur")
+        frame("Whale")
         position(350,-5)
         frame("NearTail")
         s.ride.wakeMetres = 23
@@ -228,6 +231,79 @@ enum Capture {
             }
             s.harbor()
         }
+        // Exercise the rendered state of each new encounter, with isolated
+        // progress so these fixtures never write into a player's actual journal.
+        s.book = Journal()
+        s.book.bank = 2400
+        s.select(.tempest)
+        s.book.record(1500,for:.tempest)
+        s.book.importFinishes()
+        s.show(.club)
+        s.selectedBoard = .surge
+        frame("Boards")
+        frame("BoardsSmall",568,320)
+        s.chooseBoard(.surge)
+        s.clubTab = 1
+        frame("Challenges")
+        frame("ChallengesSmall",568,320)
+        s.back()
+        s.toggleNight()
+        frame("NightHarbor")
+        frame("NightPortrait",768,1024,1)
+        s.accessibleLaunch()
+        s.ride.boost = 0
+        s.ride.vertical = 0
+        position(115,1)
+        frame("Night")
+        frame("NightRidePortrait",768,1024,1)
+        s.ride.ghost = GhostPose(x:-2,distance:123,altitude:1)
+        s.ride.split = -0.24
+        frame("Ghost")
+        s.ride.ghost = nil
+        s.ride.split = nil
+        let plain = s.ride
+        for move in Trick.allCases {
+            s.ride = plain
+            precondition(s.ride.jump())
+            s.ride.altitude = 1.4
+            frame("Takeoff",568,320)
+            s.perform(move)
+            s.ride.vertical = move == .spin ? 3.4 : 0
+            frame(move.name)
+        }
+        s.ride = plain
+        position(661,0)
+        precondition(s.ride.caveJump)
+        frame("CaveCue",568,320)
+        position(672,s.ride.passage.mouth)
+        frame("Cave")
+        s.ride.enteredCave = true
+        position(741,s.ride.passage.crystal)
+        frame("Crystal")
+        s.ride = plain
+        s.ride.night = false
+        position(343,s.ride.wakes[0].from)
+        frame("Crocodile")
+        for (level,z) in [(Level.coast,495.0),(.mangrove,1185),(.ice,1185),(.caldera,1185)] {
+            s.ride = plain
+            s.ride.night = false
+            s.ride.level = level
+            position(z,0)
+            _ = s.ride.peril.update(level:level,distance:z,speed:15,dt:2)
+            frame(s.ride.event.name)
+        }
+        s.ride = plain
+        position(Voyage.goal,0)
+        s.ride.shelvesCleared = s.ride.level.barrierCount
+        s.ride.airCoins = 32
+        s.ride.trickCount = 4
+        s.ride.nearMisses = 2
+        s.ride.perfectLandings = 2
+        s.ride.wakeMetres = 88
+        s.ride.treasure = true
+        s.bankRun()
+        frame("Awards",568,320)
+        s.harbor()
         s.select(.coast)
         s.book = Journal()
         for cause in [Crash.reef,.animal,.barrier] {

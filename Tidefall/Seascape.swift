@@ -1,7 +1,7 @@
 import SwiftUI
 import ImageIO
 
-private final class Artwork {
+final class Artwork {
     static let shared = Artwork()
     static func load(_ name: String, _ ext: String) -> CGImage {
         #if os(macOS)
@@ -67,11 +67,33 @@ private final class Artwork {
         return cutouts
     }()
     let rider = load("rider", "png"), reef = load("reef", "png")
+    lazy var ghost: CGImage = {
+        let bounds = CGRect(x:0,y:0,width:rider.width,height:rider.height)
+        let c = CGContext(data:nil,width:rider.width,height:rider.height,bitsPerComponent:8,bytesPerRow:0,
+                          space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
+        c.draw(rider,in:bounds)
+        c.setBlendMode(.sourceAtop)
+        c.color(0.27,0.96,1,0.72)
+        c.fill(bounds)
+        return c.makeImage()!
+    }()
     let giants: [CGImage] = {
         let atlas = load("giants","png")
         precondition(atlas.width == 1254 && atlas.height == 1254)
-        return [144,756].map { top in
-            atlas.cropping(to:CGRect(x:0, y:top, width:1254, height:404))!
+        return [(0,399),(430,395),(865,385)].map { top,height in
+            atlas.cropping(to:CGRect(x:0,y:top,width:1254,height:height))!
+        }
+    }()
+    let hazards: [CGImage] = {
+        let atlas = load("hazards","png")
+        return [(0,0,624,620),(630,0,624,620),(0,636,622,614),(630,635,624,616)].map { x,y,w,h in
+            atlas.cropping(to:CGRect(x:x,y:y,width:w,height:h))!
+        }
+    }()
+    let aerials: [CGImage] = {
+        let atlas = load("aerials","png")
+        return (0..<4).map { i in
+            atlas.cropping(to:CGRect(x:i%2*627,y:i<2 ? 0 : 614,width:627,height:i<2 ? 614 : 640))!
         }
     }()
     let bergs: [CGImage] = {
@@ -101,7 +123,7 @@ private final class Artwork {
     }()
 }
 
-private extension CGContext {
+extension CGContext {
     func place(_ image: CGImage, _ x: Double, _ y: Double, _ w: Double, _ h: Double) {
         saveGState()
         translateBy(x: x, y: y+h)
@@ -125,7 +147,7 @@ private extension CGContext {
 
 struct OceanFrame {
     let zone: Int
-    let optics, movement, viewport, fork, wake, landscape, lanes, encounter: SIMD4<Float>
+    let optics, movement, viewport, fork, wake, landscape, lanes, encounter, atmosphere: SIMD4<Float>
 }
 
 struct Seascape: View {
@@ -143,7 +165,7 @@ struct Seascape: View {
             let scene = Camera(run:ride, time:clock, title:title, tension:tension, quiet:still,
                                w:geo.size.width, h:geo.size.height, boardTier:boardTier)
             ZStack {
-                if !title, let renderer = Self.ocean {
+                if (!title || ride.night), let renderer = Self.ocean {
                     if live {
                         OceanLayer(frame:scene.frame, renderer:renderer)
                     } else if let image = renderer.snapshot(scene.frame, width:Int(geo.size.width*1.5),
@@ -176,13 +198,13 @@ struct Camera {
     let quiet: Bool
     let w,h: Double
     var boardTier = 0
-    private var art: Artwork { .shared }
+    var art: Artwork { .shared }
     var polar: Bool { run.level.isPolar }
     var bay: Int { (run.level.rawValue-1)*3 + run.zone }
     var bob: Double { quiet ? 0 : sin(1.75*time) * h * 0.0035 }
     var horizon: Double { h*(title ? 0.56 : 0.425) + bob - (quiet ? 0 : run.altitude*h*0.014) }
     // Keep the vanishing point and the water aligned with the board at neutral.
-    var center: Double { title ? w*0.557 : w*0.5 }
+    var center: Double { title && w >= h ? w*0.557 : w*0.5 }
     var zoom: Double { min(h*0.99,w*0.56) * (quiet ? 1 : 1 - run.boost*0.085) }
     var cameraX: Double { run.x * 0.73 }
     var tail: Double { title ? h*(0.917+tension*0.048) : h*0.849 }
@@ -225,7 +247,8 @@ struct Camera {
             lanes:SIMD4(Float(run.currentRadius),Float(Fork.radius),
                         bay < 6 ? anchors[bay] : 0.5,next < 6 ? anchors[next] : 0.5),
             encounter:swell.map { SIMD4(Float($0.crossing),Float($0.tail),Float($0.direction),
-                                        Float(Wake.boardRadius)) } ?? .zero)
+                                        Float(Wake.boardRadius)) } ?? .zero,
+            atmosphere:SIMD4(run.night ? 1 : 0,Float(run.eventIntensity),Float(run.event.rawValue),0))
     }
     func coast(_ c: CGContext) {
         c.interpolationQuality = .high
@@ -284,6 +307,10 @@ struct Camera {
         drift(c)
         if !quiet && !polar { flight(c) }
         if !title {
+            if run.eventIntensity > 0 {
+                disaster(c,wave:art.hazards[2],ice:art.hazards[3],volcano:art.islands[.caldera])
+            }
+            if run.underground { grotto(c) }
             var animal = run.wakes.first { run.distance > $0.start-82 && run.distance < $0.crossing+8 }
             for fork in run.forks where fork.exit >= run.distance && fork.entrance-run.distance < 90 {
                 gate(c,fork)
@@ -329,6 +356,9 @@ struct Camera {
                 c.restoreGState()
             }
             if let wave = animal { giant(c,wave) }
+            if run.caveVisible || run.underground { treasureTrail(c) }
+            if run.event == .shark { chase(c) }
+            if let ghost = run.ghost { echo(c,ghost) }
         }
         if !quiet { weather(c) }
         surfer(c)
@@ -726,9 +756,9 @@ struct Camera {
     // Reflections use the same rail, nose and tail inlays as the rider.
     private func board(_ c: CGContext, _ size: Double) {
         c.place(art.rider,-size*0.5,-size,size,size)
-        guard boardTier > 0 else { return }
+        guard boardTier > 0 || run.board != .classic else { return }
         let shades: [(Double,Double,Double)] = [(0.14,0.96,0.74),(1,0.51,0.24),(0.19,0.68,1),(1,0.79,0.19)]
-        let (r,g,b) = shades[boardTier-1]
+        let (r,g,b) = run.board == .classic ? shades[boardTier-1] : boardTint
         c.saveGState()
         c.scaleBy(x:size/450,y:size/450)
         c.translateBy(x:-225,y:-450)
@@ -766,6 +796,7 @@ struct Camera {
             c.color(1,0.97,0.78,0.97)
             c.polygon([CGPoint(x:225,y:382),CGPoint(x:230,y:404),CGPoint(x:225,y:429),CGPoint(x:220,y:404)])
         }
+        if run.board != .classic { insignia(c) }
         if boardTier == 4 {
             for i in 0..<7 {
                 let x = 225 + 12*Double(i-3)
@@ -808,11 +839,13 @@ struct Camera {
             }
         }
         if run.altitude < 0.32 { foam(c,sx,base,size) }
-        if run.perfectFlash > 0 || run.shortcutFlash > 0 { burst(c, sx, base, size) }
+        if run.board != .classic { boardTrail(c,sx,base,size) }
+        if run.burstTime > 0 || run.perfectFlash > 0 || run.shortcutFlash > 0 { burst(c, sx, base, size) }
         c.saveGState()
         c.translateBy(x:sx,y:sy)
         c.rotate(by:lean)
-        board(c,size)
+        if let move = run.trick { aerial(c,move,size) }
+        else { board(c,size) }
         c.restoreGState()
         if !quiet && run.coinFlash > 0.48 {
             let progress = (1-run.coinFlash)/0.52
@@ -919,7 +952,7 @@ private extension Camera {
         // the collision check. A close pass carries the animal behind the rider.
         let t = min(1,max(0,(wave.crossing-run.distance)/96))
         let dive = max(0,(t-0.56)/0.44)
-        let lift = Wake.waterline*length/1254 + height*(0.19*sin(.pi*t)-0.84*dive*dive+0.046*sin(28*t))
+        let lift = wave.waterline*length/1254 + height*(0.19*sin(.pi*t)-0.84*dive*dive+0.046*sin(28*t))
         let pitch = -0.12*sin(.pi*t) + 0.045*sin(t*29)
         guard lift > -0.3 else { return }
         c.saveGState()
@@ -976,7 +1009,7 @@ private extension Camera {
 
     func burst(_ c: CGContext, _ x: Double, _ y: Double, _ size: Double) {
         let gold = run.shortcutFlash > 0
-        let life = min(1, max(run.perfectFlash,run.shortcutFlash))
+        let life = min(1, max(run.burstTime,run.perfectFlash,run.shortcutFlash))
         let age = 1-life
         c.saveGState()
         c.setStrokeColor(red:gold ? 1 : 0.55,green:gold ? 0.78 : 1,blue:gold ? 0.2 : 0.98,alpha:life*0.75)

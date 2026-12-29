@@ -5,7 +5,7 @@ import Carbon.HIToolbox
 #endif
 
 enum SurfKey: Hashable {
-    case space, left, right, a, d, up, down, w, escape, p, g, enter
+    case space, left, right, a, d, up, down, w, escape, p, g, enter, b, r, n, j, k, l
     case one, two, three, four, five, six, seven, eight, nine, zero
 
     static let levelKeys: [SurfKey] = [.one, .two, .three, .four, .five, .six, .seven, .eight, .nine, .zero]
@@ -16,6 +16,7 @@ enum SurfKey: Hashable {
         .spacebar: .space, .leftArrow: .left, .rightArrow: .right,
         .keyA: .a, .keyD: .d, .upArrow: .up, .keyW: .w,
         .downArrow: .down, .keyG: .g,
+        .keyB: .b, .keyN: .n, .keyR: .r, .keyJ: .j, .keyK: .k, .keyL: .l,
         .escape: .escape, .keyP: .p, .returnOrEnter: .enter, .keypadEnter: .enter
     ]
 
@@ -28,6 +29,8 @@ enum SurfKey: Hashable {
         kVK_Space: .space, kVK_LeftArrow: .left, kVK_RightArrow: .right,
         kVK_ANSI_A: .a, kVK_ANSI_D: .d, kVK_UpArrow: .up, kVK_ANSI_W: .w,
         kVK_DownArrow: .down, kVK_ANSI_G: .g,
+        kVK_ANSI_B: .b, kVK_ANSI_N: .n, kVK_ANSI_R: .r,
+        kVK_ANSI_J: .j, kVK_ANSI_K: .k, kVK_ANSI_L: .l,
         kVK_Escape: .escape, kVK_ANSI_P: .p, kVK_Return: .enter, kVK_ANSI_KeypadEnter: .enter
     ]
     #endif

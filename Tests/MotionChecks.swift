@@ -117,6 +117,17 @@ enum MotionChecks {
         setbuf(stdout,nil)
         precondition(Seascape.ocean != nil, "Motion checks require the Metal ocean pipeline")
         for level in Level.allCases {
+            var night = Voyage(level:level)
+            night.night = true
+            night.distance = 1190
+            _ = night.peril.update(level:level,distance:night.distance,speed:35,dt:1.0/120)
+            let nightView = Camera(run:night,time:25,title:false,tension:0,quiet:false,w:768,h:1024)
+            let atmosphere = nightView.frame.atmosphere
+            precondition(atmosphere.x == 1 && atmosphere.y == 1)
+            precondition(atmosphere.z == Float(Peril.disaster(on:level).rawValue))
+            precondition(Set(night.wakes.map(\.species)) == [0,1,2])
+            precondition(nightView.project(0,0).x == 384)
+            precondition(Seascape.ocean!.snapshot(nightView.frame,width:384,height:512) != nil)
             for rank in [0,4] {
                 var book = Journal()
                 book.rig[Gear.trimmer.rawValue] = rank

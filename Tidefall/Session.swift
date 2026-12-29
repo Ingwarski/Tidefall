@@ -11,6 +11,11 @@ final class Session: ObservableObject {
     @Published var ride = Voyage()
     @Published var clock = 0.0
     @Published var tension = 0.0
+    @Published var selectedBoard = Legend.classic
+    @Published var clubTab = 0
+    @Published var advancedTips = false
+    @Published private(set) var rival: GhostTrace?
+    private var trace = GhostTrace()
     let keyboard = SurfKeyboard()
     #if os(macOS)
     let hasKeyboard = true
@@ -31,7 +36,36 @@ final class Session: ObservableObject {
         self.store = store
         book = Journal.load(store)
         instrument = audible ? Instrument() : nil
+        book.importFinishes()
         ride = Voyage(level: book.lastLevel ?? .coast)
+        prepareRace()
+    }
+    var canRideAtNight: Bool { best(for:ride.level) == Int(Voyage.goal) }
+    private func prepareRace() {
+        ride.board = book.legend
+        ride.night = canRideAtNight && book.collection.moonlight
+        rival = GhostTrace.load(ride.level,night:ride.night,from:store)
+    }
+    func toggleNight() {
+        guard screen == .harbor, canRideAtNight else { return }
+        book.collection.moonlight.toggle()
+        book.save(store)
+        prepareRace()
+    }
+    func toggleGhost() {
+        guard screen == .harbor, rival != nil else { return }
+        book.collection.ghost.toggle()
+        book.save(store)
+    }
+    func chooseBoard(_ board: Legend) {
+        guard screen == .club, book.equip(board) else { return }
+        selectedBoard = board
+        book.save(store)
+        if returnTo == .harbor { ride.board = book.legend }
+        signal(.purchase)
+    }
+    func perform(_ move: Trick) {
+        if screen == .riding && ride.perform(move) { signal(.leap) }
     }
     func advance(to now: Double) {
         guard foreground else { return }
@@ -53,6 +87,11 @@ final class Session: ObservableObject {
                 if direction != 0 { next.steer(next.x + 2 * direction) }
                 events += next.step(1.0/120, gear: book)
                 accumulator -= 1.0/120
+            }
+            trace.record(next)
+            if let rival, book.collection.ghost {
+                next.ghost = rival.sample(at:next.time)
+                next.split = rival.lead(at:next.distance,time:next.time)
             }
             ride = next
             if !events.isEmpty { instrument?.update(ride, screen:screen, book:book, tension:tension) }
@@ -103,6 +142,21 @@ final class Session: ObservableObject {
         case (.paused, .escape), (.paused, .p): resume()
         case (.logbook, .enter): continueRide()
         case (.harbor, .g), (.logbook, .g): show(.outfitter)
+        case (.harbor,.b), (.logbook,.b): show(.club)
+        case (.harbor,.n): toggleNight()
+        case (.harbor,.r): toggleGhost()
+        case (.riding,.j): perform(.spin)
+        case (.riding,.k): perform(.flip)
+        case (.riding,.l): perform(.grab)
+        case (.club,.a), (.club,.d): clubTab = 1 - clubTab
+        case (.club,.up), (.club,.down), (.club,.left), (.club,.right):
+            guard clubTab == 0 else { return false }
+            let all = Legend.allCases
+            let delta = (key == .left || key == .up) ? -1 : 1
+            selectedBoard = all[(selectedBoard.rawValue + all.count + delta) % all.count]
+        case (.club,.enter) where clubTab == 0: chooseBoard(selectedBoard)
+        case (.club,.escape): back()
+        case (.guide,.left), (.guide,.right), (.guide,.a), (.guide,.d): advancedTips.toggle()
         case (.harbor, _):
             guard let index = SurfKey.levelKeys.firstIndex(of:key), let level = Level(rawValue:index+1) else { return false }
             select(level)
@@ -132,6 +186,7 @@ final class Session: ObservableObject {
     func select(_ level: Level) {
         guard screen == .harbor, ride.level != level else { return }
         ride = Voyage(level:level)
+        prepareRace()
         book.lastLevel = level
         book.save(store)
     }
@@ -160,6 +215,7 @@ final class Session: ObservableObject {
         guard screen == .drawing, keyboardCharge == keyboard else { return }
         keyboardCharge = false
         ticket = true
+        trace = GhostTrace()
         ride.launch(tension, gear:book)
         tension = 0
         accumulator = 0
@@ -226,6 +282,9 @@ final class Session: ObservableObject {
         let distance = Int(ride.distance)
         newRecord = distance > best(for:ride.level)
         if newRecord { book.record(distance, for:ride.level) }
+        ride.stamps = book.award(ride)
+        ride.earned += ride.stamps.reduce(0) { $0 + $1.bonus }
+        ride.newBestTime = trace.saveIfFaster(ride,night:ride.night,to:store)
         book.bank = min(99999999,book.bank + ride.haul)
         if ride.arrived { book.passages = min(99999999,book.passages+1) }
         book.save(store)
@@ -236,15 +295,21 @@ final class Session: ObservableObject {
         endDrag(tap:false)
         ticket = false
         ride = Voyage(level:ride.level)
+        prepareRace()
         screen = .harbor
     }
     func show(_ page: Screen) {
-        guard [.outfitter,.settings,.guide].contains(page) else { return }
+        guard [.outfitter,.settings,.guide,.club].contains(page) else { return }
+        if page == .club {
+            selectedBoard = book.legend
+            clubTab = 0
+        }
+        if page == .guide { advancedTips = false }
         returnTo = screen
         screen = page
     }
     func back() {
-        if screen == .outfitter {
+        if screen == .outfitter || screen == .club {
             // Don't steer the next ride with a held menu arrow.
             held.subtract([.left, .right, .up, .down, .a, .d])
         }

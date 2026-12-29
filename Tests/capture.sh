@@ -3,5 +3,5 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p .build/frames
 swiftc -swift-version 5 -parse-as-library -module-cache-path .build/modules \
-    Tidefall/{Voyage,Channels,Expedition,Instrument,Keyboard,Session,Interface,OceanRenderer,Seascape}.swift Tests/Capture.swift -o .build/capture
+    Tidefall/{Voyage,Channels,Expedition,Ghost,Peril,Legends,Climate,Spectacle,ClubView,FeaturesUI,Instrument,Keyboard,Session,Interface,OceanRenderer,Seascape}.swift Tests/Capture.swift -o .build/capture
 .build/capture .build/frames

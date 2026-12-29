@@ -31,7 +31,7 @@ private struct SunSeal: View {
     }
 }
 
-private struct RoundControl: View {
+struct RoundControl: View {
     let symbol: String, name: String
     var action: () -> Void
     var body: some View {
@@ -46,7 +46,7 @@ private struct RoundControl: View {
     }
 }
 
-private struct AmberCount: View {
+struct AmberCount: View {
     let count: Int
     var body: some View {
         HStack(spacing:7) {
@@ -148,10 +148,12 @@ struct TidefallView: View {
                      boardTier:game.book.boardTier)
                 .ignoresSafeArea()
             if game.screen == .harbor || game.screen == .drawing {
-                LinearGradient(stops:[.init(color:.black.opacity(0.57),location:0),
+                GeometryReader { g in
+                    let portrait = g.size.height > g.size.width
+                    LinearGradient(stops:[.init(color:.black.opacity(0.57),location:0),
                                       .init(color:.black.opacity(0.29),location:0.29),
-                                      .init(color:.clear,location:0.54)],startPoint:.leading,endPoint:.trailing)
-                    .ignoresSafeArea().allowsHitTesting(false)
+                                      .init(color:.clear,location:0.54)],startPoint:portrait ? .top : .leading,endPoint:portrait ? .bottom : .trailing)
+                }.ignoresSafeArea().allowsHitTesting(false)
             } else if game.screen != .riding {
                 Color.ink.opacity(0.68).ignoresSafeArea()
             }
@@ -161,6 +163,7 @@ struct TidefallView: View {
                 case .harbor,.drawing: harbor(size)
                 case .riding: gauges(size)
                 case .outfitter: outfitter(size)
+                case .club: ClubView(game:game,size:size)
                 default: panel(size)
                 }
             }
@@ -171,7 +174,8 @@ struct TidefallView: View {
     }
 
     private func harbor(_ size: CGSize) -> some View {
-        let unit = min(size.width*0.38, size.height*0.83, 490)
+        let portrait = size.height > size.width
+        let unit = portrait ? min(size.width*0.65,size.height*0.47,490) : min(size.width*0.38,size.height*0.83,490)
         let pad = max(12.0,min(32,size.height*0.043))
         let level = game.ride.level
         let accent: Color = level.isPolar ? .aqua : .gold
@@ -179,6 +183,7 @@ struct TidefallView: View {
             HStack(spacing:10) {
                 AmberCount(count:game.book.bank)
                 Spacer()
+                harborActions(size)
                 RoundControl(symbol:"questionmark",name:"How to ride") { game.show(.guide) }
                 RoundControl(symbol:"gearshape",name:"Settings") { game.show(.settings) }
             }.padding(pad).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topTrailing)
@@ -205,7 +210,7 @@ struct TidefallView: View {
                     Rectangle().frame(height:0.7)
                 }.foregroundStyle(accent)
                     .frame(width:unit*0.88).shadow(color:.black,radius:3)
-                Spacer().frame(height:min(64, size.height*0.115))
+                Spacer().frame(height:portrait ? 32 : min(64,size.height*0.115))
                 LaunchPad(game:game,compact:unit < 285).frame(width:max(185,unit*0.80))
                 if game.screen != .drawing {
                     Button { game.show(.outfitter) } label: {
@@ -216,7 +221,8 @@ struct TidefallView: View {
                 } else { Color.clear.frame(height:51) }
             }
             .frame(width:unit)
-            .position(x:size.width*0.233+pad*0.3,y:size.height*0.516)
+            .position(x:portrait ? size.width/2 : size.width*0.233+pad*0.3,
+                      y:size.height*(portrait ? 0.315 : 0.516))
             if game.screen == .harbor {
                 VStack(alignment:.trailing,spacing:9) {
                     let best = game.best(for:game.ride.level)
@@ -297,6 +303,11 @@ struct TidefallView: View {
                     VStack(alignment:.leading,spacing:0) {
                         Text("\(Int(ride.distance)) m").font(.system(size:30,weight:.semibold,design:.rounded)).monospacedDigit()
                         Text("\(ride.speedKPH) km/h").font(.system(size:15,weight:.medium)).monospacedDigit()
+                        if let lead = ride.split {
+                            Text(String(format:"Ghost  %+.2f s",lead))
+                                .font(.system(size:13,weight:.semibold).monospacedDigit())
+                                .foregroundStyle(lead >= 0 ? Color.aqua : Color.gold)
+                        }
                     }.shadow(color:.black,radius:4)
                     Spacer()
                     AmberCount(count:ride.haul)
@@ -321,6 +332,11 @@ struct TidefallView: View {
                     VStack(alignment:.trailing,spacing:6) {
                         // Keep rewards out of the steering and jump prompts, even
                         // when another takeoff follows immediately after a landing.
+                        if ride.toastTime > 0 {
+                            Text(ride.toast).foregroundStyle(Color.gold).font(.system(size:14,weight:.bold))
+                        } else if let trick = ride.trick {
+                            Text(trick.name).foregroundStyle(Color.aqua)
+                        }
                         if ride.shortcutFlash > 0 {
                             Label("Shortcut  +\(ride.shortcutReward)",systemImage:"diamond.fill")
                                 .foregroundStyle(Color.gold)
@@ -349,6 +365,7 @@ struct TidefallView: View {
                     // Reserve only the pause target. The rest of the HUD passes drags to the board.
                     RoundControl(symbol:"pause.fill",name:"Pause",action:game.pause).padding(pad)
                 }
+            rideActions(size,inset:pad)
             let cue = ride.coinCue(gear:game.book)
             if let hint = rideHint(ride,cue) {
                 Text(hint.text)
@@ -372,7 +389,7 @@ struct TidefallView: View {
                 let action = game.hasKeyboard ? "Space + steer" : "Swipe up and"
                 return (wave.direction > 0 ? "← \(action) left" : "\(action) right →", .gold)
             }
-            return (wave.direction > 0 ? "← Avoid the animal" : "Avoid the animal →", .gold)
+            return (wave.direction > 0 ? "← Avoid the \(wave.name.lowercased())" : "Avoid the \(wave.name.lowercased()) →", .gold)
         }
         if ride.shortcutJump { return ("Gold shortcut  ·  \(jump)", .gold) }
         if ride.jumpWindow {
@@ -428,8 +445,8 @@ struct TidefallView: View {
     }
 
     private func panel(_ size: CGSize) -> some View {
-        let compact = size.height < 395
-        return VStack(spacing:compact ? 7 : 13) {
+        let compact = size.height < 450
+        return VStack(spacing:compact ? 5 : 11) {
             switch game.screen {
             case .logbook:
                 let level = game.ride.level
@@ -437,11 +454,12 @@ struct TidefallView: View {
                 let success = next == nil ? "Final crossing complete" : "Level \(level.rawValue) complete"
                 switch game.ride.crash {
                 case .reef: heading(level.isPolar ? "Ice floe collision" : "Reef collision")
-                case .animal: heading("Animal collision")
+                case .animal: heading((game.ride.activeWake?.name ?? "Animal") + " collision")
+                case .caught: heading(game.ride.event.crashText)
                 case .barrier: heading("\(level.barrierName) collision")
                 case nil: heading(game.ride.arrived ? success : (game.newRecord ? "Personal best" : "Ride complete"))
                 }
-                Text("\(Int(game.ride.distance)) m").font(.system(size:compact ? 46 : 62,weight:.medium,design:.serif))
+                Text("\(Int(game.ride.distance)) m").font(.system(size:compact ? 34 : 55,weight:.medium,design:.serif))
                 HStack(spacing:22) {
                     Label("+\(game.ride.haul) amber",systemImage:"diamond.fill").foregroundStyle(Color.gold)
                     Text("Best chain  ×\(game.ride.longest)")
@@ -460,6 +478,7 @@ struct TidefallView: View {
                         Text("\(Int(game.ride.wakeMetres)) m in wake")
                     }.font(.system(size:14,weight:.medium)).lineLimit(1).minimumScaleFactor(0.82)
                 }
+                exploits(game.ride,compact:compact)
                 HStack(spacing:14) {
                     if level.barrierCount > 0 {
                         Text("Barriers  \(game.ride.shelvesCleared)/\(level.barrierCount)")
@@ -495,28 +514,47 @@ struct TidefallView: View {
                 setting("Sound effects", \.effects)
                 setting("Haptics", \.haptics)
             case .guide:
-                heading("How to ride")
-                VStack(alignment:.leading,spacing:compact ? 6 : 10) {
-                    tip("map",game.hasKeyboard ? "Choose a level with ← → or 1–9. Press 0 for level 10." : "Tap the level to choose a course, or use the arrows.")
-                    tip("play.fill", game.hasKeyboard ? "Hold Space. Release when the bar turns turquoise." : "Hold to charge. Release when the bar turns turquoise.")
-                    tip("arrow.left.and.right", game.hasKeyboard ? "Steer with ← and → or A and D. Esc or P pauses." : "Drag sideways to steer. Lift to hold your line.")
-                    let level = game.ride.level
-                    if level.barrierCount > 0 {
-                        let action = game.hasKeyboard ? "Space, ↑ or W" : "Tap or swipe up"
-                        tip(level.symbol,"\(action)  ·  \(level.barrierName) jump +\(game.book.shelfReward) amber")
-                    } else {
-                        tip("arrow.up", game.hasKeyboard ? "Jump reefs with Space, ↑ or W. Reach 1,500 m." : "Tap or swipe up to clear reefs. Reach 1,500 m.")
+                HStack {
+                    heading(game.advancedTips ? "Surf Club" : "How to ride")
+                    Spacer()
+                    Button { game.advancedTips.toggle() } label: {
+                        Label(game.advancedTips ? "Basics" : "Advanced",
+                              systemImage:game.advancedTips ? "chevron.left" : "chevron.right")
+                            .foregroundStyle(Color.aqua).padding(.horizontal,14)
+                            .frame(minHeight:44).background(.white.opacity(0.10),in:Capsule())
                     }
-                    tip("circle.inset.filled","Jump for \(Voyage.coinValue) amber per coin. Land on turquoise for speed.")
-                    tip("exclamationmark.triangle","A hit on a rock, barrier or animal ends your ride.")
-                    tip("arrow.triangle.branch","Jump between the gold buoys for \(game.book.shortcutReward) amber.")
-                    tip("water.waves","Stay in the blue wake for \(game.book.wakeReward) amber every \(Voyage.wakeInterval) m.")
-                }.font(.system(size:compact ? 15 : 17,weight:.medium))
+                }
+                VStack(alignment:.leading,spacing:compact ? 5 : 9) {
+                    if !game.advancedTips {
+                        tip("map",game.hasKeyboard ? "Choose a level with ← → or 1–9. Press 0 for level 10." : "Tap the level to choose a course, or use the arrows.")
+                        tip("play.fill", game.hasKeyboard ? "Hold Space. Release when the bar turns turquoise." : "Hold to charge. Release when the bar turns turquoise.")
+                        tip("arrow.left.and.right", game.hasKeyboard ? "Steer with ← and → or A and D. Esc or P pauses." : "Drag sideways to steer. Lift to hold your line.")
+                        let level = game.ride.level
+                        if level.barrierCount > 0 {
+                            let action = game.hasKeyboard ? "Space, ↑ or W" : "Tap or swipe up"
+                            tip(level.symbol,"\(action)  ·  \(level.barrierName) jump +\(game.book.shelfReward) amber")
+                    } else {
+                            tip("arrow.up", game.hasKeyboard ? "Jump reefs with Space, ↑ or W. Reach 1,500 m." : "Tap or swipe up to clear reefs. Reach 1,500 m.")
+                        }
+                        tip("circle.inset.filled","Jump for \(Voyage.coinValue) amber per coin. Land on turquoise for speed.")
+                        tip("exclamationmark.triangle","A hit on a rock, barrier or animal ends your ride.")
+                        tip("arrow.triangle.branch","Jump between the gold buoys for \(game.book.shortcutReward) amber.")
+                        tip("water.waves","Stay in the blue wake for \(game.book.wakeReward) amber every \(Voyage.wakeInterval) m.")
+                    } else {
+                        tip("wind",game.hasKeyboard ? "After jumping, press J to spin, K to flip or L to grab. Land to score." : "Jump and tap Spin, Flip or Grab before the crest. Land to score.")
+                        tip("bolt.fill","Skim within one metre of a tail for amber. Two close passes trigger a boost.")
+                        tip("exclamationmark.triangle.fill","Catch currents to escape sharks and disasters before the danger bar fills.")
+                        tip("diamond.fill","Jump toward the arch, clear the hazards inside and line up with the crystal.")
+                        tip("seal.fill",game.hasKeyboard ? "B opens Surf Club. Earn stamps and equip boards." : "Earn stamps and equip boards in Surf Club.")
+                        tip("moon.stars.fill",game.hasKeyboard ? "Finish to unlock night rides (N). Race your fastest time (R). A positive split means you lead." : "Finish to unlock Night. Tap the stopwatch to race your ghost. A positive split means you lead.")
+                    }
+                }.font(.system(size:compact ? 14 : 17,weight:.medium))
+                    .frame(maxWidth:.infinity,alignment:.leading)
             default: EmptyView()
             }
         }
         .frame(maxWidth:min(size.width-112,510))
-        .padding(.vertical,compact ? 14 : 30).padding(.horizontal,26)
+        .padding(.vertical,compact ? 10 : 26).padding(.horizontal,26)
         .background(Color.ink.opacity(0.89),in:RoundedRectangle(cornerRadius:24))
         .overlay(RoundedRectangle(cornerRadius:24).stroke(Color.pearl.opacity(0.20)))
         .frame(width:size.width,height:size.height)

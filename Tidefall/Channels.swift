@@ -43,7 +43,9 @@ struct Wake {
     let clearance: Double
     var crossing: Double { first + 2 }
     var direction: Double { from > 0 ? -1 : 1 }
-    var length: Double { species == 0 ? 16 : 18 }
+    var name: String { ["Whale","Octopus","Crocodile"][species] }
+    var length: Double { [20.0,17,12][species] }
+    var waterline: Double { [357.0,346,300][species] }
     static let boardRadius = 0.36
     var tail: Double { x(at:crossing) + direction * (clearance + Self.boardRadius) }
     // Glide forward alongside the rider before dropping behind. The animal
@@ -69,13 +71,13 @@ struct Wake {
         (x-tail)*direction + Self.boardRadius > max(0,z-crossing)*0.56
     }
 
-    // Upper silhouette in the same 1254 x 404 sprite space as Camera.giant.
+    // Height above the waterline in 32 bins from tail to nose on the 1254 px atlas.
     // Sample the highest part under the board, allowing a clean jump over a low tail.
     private static let outlines: [[Double]] = [
-        [196,185,172,159,147,131,111,99,98,100,114,134,148,137,111,73,40,19,13,13],
-        [16,24,65,133,160,158,139,119,104,97,93,93,94,101,108,109,109,111,114,118]
+        [337,337,319,306,276,255,256,250,132,151,169,184,197,207,216,224,230,233,233,232,228,224,229,234,231,229,229,241,245,244,246,230],
+        [119,141,141,287,313,322,325,320,295,187,203,206,205,190,163,149,151,171,198,274,282,288,287,296,298,297,291,277,255,223,168,80],
+        [152,141,121,106,96,93,94,98,106,115,128,141,151,159,162,162,160,153,149,155,171,184,187,212,215,226,227,214,223,244,250,244]
     ]
-    static let waterline = 211.0
     func touches(_ x: Double, altitude: Double) -> Bool {
         let along = (x-tail)*direction
         guard along > -Self.boardRadius && along < length+Self.boardRadius else { return false }
@@ -83,7 +85,7 @@ struct Wake {
         let scale = Double(outline.count)/length
         let start = max(0,Int((along-Self.boardRadius)*scale))
         let end = min(outline.count-1,Int((along+Self.boardRadius)*scale))
-        let height = (Self.waterline - outline[start...end].min()!) * length/1254
+        let height = outline[start...end].max()! * length/1254
         return altitude < height
     }
 
@@ -91,7 +93,7 @@ struct Wake {
         let lanes = level.world.lanes
         clearance = 1.54 - Double(level.rawValue-1)*0.04
         first = Double(turn*60 + 50)
-        species = (Int(first/500) + (level.isPolar ? 1 : 0)) % 2
+        species = (Int(first/500) + level.rawValue - 1) % 3
         from = lanes[turn]
         to = lanes[turn+1]
     }
@@ -105,7 +107,7 @@ extension Level {
         return zip(turns,level.world.gold).map { Fork(level.world.lanes, turn:$0, gold:$1) }
     }
     private static let swells: [[Wake]] = allCases.map { level in
-        // Give the Aqueduct wall its own approach. The mosasaur
+        // Give the Aqueduct wall its own approach. The crocodile
         // pass follows the wall at 952 m, clear of the landing.
         let middle = level == .ruins ? 15 : 13
         return [5,middle,21].map { Wake(level,turn:$0) }
@@ -147,7 +149,7 @@ extension Voyage {
     // Compress the gold channel without skipping intervening pickups.
     var forwardSpeed: Double {
         guard !finished else { return 0 }
-        let burst = 4.5 * min(1, perfectFlash)
+        let burst = 4.5 * min(1, max(perfectFlash,burstTime))
         return (speed + burst) * (onShortcut ? Fork.length/(Fork.length-Fork.saving) : 1)
     }
 

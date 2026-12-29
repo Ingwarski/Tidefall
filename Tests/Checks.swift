@@ -205,6 +205,13 @@ struct Checks {
         isolated.removePersistentDomain(forName:suite)
         crashes(isolated)
         isolated.removePersistentDomain(forName:suite)
+        perilChecks()
+        ghostChecks(isolated)
+        isolated.removePersistentDomain(forName:suite)
+        legendChecks(isolated)
+        isolated.removePersistentDomain(forName:suite)
+        passageChecks(isolated)
+        isolated.removePersistentDomain(forName:suite)
         let six = #"{"bank":369,"best":1422,"iceBest":1104,"lastLevel":2,"passages":7,"rig":[1,2,3,4,2,1],"music":false,"effects":true,"haptics":false}"#
         isolated.set(Data(six.utf8),forKey:"tidefall.v1")
         var expanded = Journal.load(isolated)

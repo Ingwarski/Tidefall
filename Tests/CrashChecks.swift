@@ -61,8 +61,9 @@ extension Checks {
                     var airborne = approach(wave.crossing,wave.tail + 0.6*wave.direction)
                     airborne.altitude = rank == 0 ? 1.55 : 2.4
                     _ = airborne.step(dt,gear:gear)
-                    // The low elasmosaur tail can be cleared. A mosasaur's tall fin still blocks it.
-                    precondition(airborne.finished == (wave.species == 1))
+                    // Only upgraded springs clear the trailing tentacle. The whale's fluke
+                    // is higher than either jump and the crocodile's tail is below both.
+                    precondition(airborne.finished == (wave.species == 0 || (wave.species == 1 && rank == 0)))
                     animals += 1
                 }
             }

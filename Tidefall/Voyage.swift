@@ -1,7 +1,7 @@
 import Foundation
 
-enum Screen { case harbor, drawing, riding, paused, outfitter, logbook, guide, settings }
-enum Crash { case reef, animal, barrier }
+enum Screen { case harbor, drawing, riding, paused, outfitter, club, logbook, guide, settings }
+enum Crash { case reef, animal, barrier, caught }
 enum Signal: Equatable { case spring, leap, settle, amber, current, rock, landfall, purchase, perfect, shortcut, breach }
 enum Gear: Int, CaseIterable {
     // The first six positions must keep their original save indices.
@@ -38,6 +38,7 @@ enum Gear: Int, CaseIterable {
 struct Journal: Codable, Equatable {
     var bank = 0, best = 0, passages = 0
     // Optional fields keep saves made before the Ice Passage readable.
+    var extras: CollectionLog?
     var iceBest: Int?
     var lastLevel: Level?
     private var records: [Int:Int]?
@@ -222,6 +223,17 @@ struct Voyage {
     }()
 
     var level: Level = .coast
+    var night = false, newBestTime = false
+    var board = Legend.classic
+    var peril = PerilRun()
+    var nearMisses = 0, trickCount = 0
+    var charged = false, enteredCave = false, treasure = false
+    var toast = "", toastTime = 0.0, burstTime = 0.0
+    var trick: Trick?
+    var trickStart = 0.0
+    var ghost: GhostPose?
+    var split: Double?
+    var stamps = [Mission]()
     var marks: [Mark] { Self.expeditions[level.rawValue-1] }
     var distance = 0.0, speed = 0.0, x = 0.0, target = 0.0, lateral = 0.0
     var altitude = 0.0, vertical = 0.0, time = 0.0
@@ -336,6 +348,8 @@ struct Voyage {
     mutating func launch(_ power: Double, gear: Journal) {
         self = Voyage(level: level)
         rig = gear
+        board = gear.legend
+        night = gear.collection.moonlight && gear.best(for:level) == Int(Self.goal)
         speed = 16 + min(1, max(0, power))*13 + Double(gear.rank(.sling))*2
         vertical = 3.1 + power*2.2
         boost = 0.36
@@ -368,6 +382,8 @@ struct Voyage {
         guard !finished, dt > 0 else { return [] }
         var cues = [Signal]()
         time += dt
+        toastTime = max(0,toastTime-dt)
+        burstTime = max(0,burstTime-dt)
         impact = max(0, impact-dt)
         clearance = max(0,clearance-dt)
         if clearance == 0 { clearedShelf = false }
@@ -409,9 +425,11 @@ struct Voyage {
         distance = min(Self.goal, distance + forwardSpeed*dt)
         // The animal crosses two metres beyond the first pad. Check its
         // actual silhouette before crediting another step of wake riding.
-        if let animal = activeWake, previous < animal.crossing, distance >= animal.crossing,
-           animal.touches(x, altitude:altitude) {
-            return wipeout(.animal,at:animal.crossing)
+        if let animal = activeWake, previous < animal.crossing, distance >= animal.crossing {
+            if animal.touches(x, altitude:altitude) {
+                return wipeout(.animal,at:animal.crossing)
+            }
+            skim(animal,cues:&cues)
         }
         for wave in wakes where previous < wave.start-38 && distance >= wave.start-38 {
             cues.append(.breach)
@@ -493,6 +511,10 @@ struct Voyage {
             }
         }
         if finished { return cues }
+        if landedJump { landTrick(&cues) }
+        if explore(from:previous,dt:dt,cues:&cues) {
+            return cues + wipeout(.caught,at:distance)
+        }
         if speed < 3.5 || arrived {
             finished = true
             speed = 0

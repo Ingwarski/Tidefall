@@ -4,6 +4,45 @@
 
 Ride ten 1,500-metre crossings on a prehistoric surfboard. Follow the amber trails and catch currents to reach the far side before you lose speed. All ten can be finished on the starting board.
 
+The Mac preview opens full screen. Use **Control–Command–F** to switch back to a window. On iPad, play in portrait or landscape. On iPhone, turn the phone sideways.
+
+## Surf Club
+
+Open **Surf Club** at the harbor with **B**. Use **A / D** to switch between boards and challenges. Choose a board with the arrow keys and press **Enter** to buy and equip it. On touchscreens, select the board and tap the purchase button. Every board keeps your existing gear.
+
+| Board | Unlock | Ability |
+| --- | --- | --- |
+| Classic | Starting board | All 72 gear ranks and their visual upgrades |
+| Surge | 350 amber | Every close pass gives a burst of speed and 24 amber |
+| Kestrel | 550 amber | Land a trick to boost and double its amber |
+| Lantern | 750 amber | Spot the cave 42 m earlier, get a wider target and earn 120 amber for the crystal |
+| Eclipse | 12 stamps | Combine all three powers on night expeditions |
+
+| Legendary boards | Expedition challenges |
+| --- | --- |
+| ![Board designs and Surf Club prices](Preview/Boards.jpg) | ![Landfall, Air show and Hidden depths](Preview/Challenges.jpg) |
+
+Each crossing has **three stamps**. Finish for 40 amber, land three tricks in a single ride for 60 and find the cave crystal for 80. These are first-time rewards for each course. You keep earned stamps even if you wipe out later. Earlier finishes count toward Eclipse.
+
+**Night and ghost races.** Finish a course to unlock its night ride. Press **N** or tap the moon at that harbor. Finish again after updating to record a ghost. Use **R** or the stopwatch to show or hide the fastest run. A positive split means you are ahead. The game saves one fastest replay for each course and lighting mode locally.
+
+| Stormbreak at night | Racing your ghost |
+| --- | --- |
+| ![Moonlight and glowing water](Preview/Night.jpg) | ![A translucent competitor and live split](Preview/Ghost.jpg) |
+
+## The crossing
+
+- Jump and press **J**, **K** or **L** on the way up, or tap a trick on the screen. Land a spin for 6 amber, a flip for 10 or a grab for 8.
+- Pass within one metre of a tail or trailing tentacle at water level for **12 amber**. The second close pass also gives you a boost. Touching the animal ends the ride.
+- Outrun a shark from **435 to 605 m** and escape a tsunami, an eruption or a collapsing glacier from **1,100 to 1,260 m**. Catch currents to keep the danger bar from filling. Each escape pays 15 amber.
+- Look for the optional rock arch on the far side of the channel. Jump toward it and enter at **690 m**. Clear the hazards inside and line up with the crystal at **758 m** for 60 amber. The passage rejoins the channel at 774 m.
+
+| Clearing the cave | Outrunning a shark |
+| --- | --- |
+| ![The crystal ahead in the secret passage](Preview/Crystal.jpg) | ![The shark chase in Fern Strait](Preview/Shark.jpg) |
+| **A crocodile at Stormbreak** | **The wave at Firefly Lagoon** |
+| ![A crocodile swims across the course](Preview/Crocodile.jpg) | ![A storm wave breaks on both sides](Preview/Tsunami.jpg) |
+
 ## Avoid collisions
 
 **Hitting a reef, ice floe, full-width barrier or sea creature ends your ride immediately.** The result screen tells you what you hit, banks the amber you earned and saves your best distance. Press **Enter** to return to that harbor for another try.
@@ -16,11 +55,11 @@ At top speed, use one jump per turn. The rocks flank the coin arc, and a full-wi
 
 | Find the clear side | After a collision |
 | --- | --- |
-| ![The warning points toward the wake as an elasmosaur crosses](Preview/AnimalWarning.jpg) | ![A reef ends the ride at 135 m and banks the amber](Preview/ReefCrash.jpg) |
+| ![The warning points toward the wake as a whale crosses](Preview/AnimalWarning.jpg) | ![A reef ends the ride at 135 m and banks the amber](Preview/ReefCrash.jpg) |
 
-| Skimming past a mosasaur | Missing the first ice shelf |
+| Skimming past an octopus | Missing the first ice shelf |
 | --- | --- |
-| ![The mosasaur fin passes close beside the blue wake](Preview/NearFin.jpg) | ![The first ice shelf ends the ride after 260 m](Preview/BarrierCrash.jpg) |
+| ![A trailing tentacle passes close beside the blue wake](Preview/NearTentacle.jpg) | ![The first ice shelf ends the ride after 260 m](Preview/BarrierCrash.jpg) |
 
 ## Choose your crossing
 
@@ -34,7 +73,7 @@ The Lost Coast teaches current chains. The Ice Passage adds three full-width jum
 | Jump four fallen trees on the way to Firefly Lagoon. | Clear five sandstone ledges before Sunset Spires. |
 | **5 · The Drowned City** | **6 · Stormbreak** |
 | ![Moonlit Temple in The Drowned City](Preview/Level5-3.jpg) | ![A breaker at Basalt Point](Preview/Jump6.jpg) |
-| Jump the six sunken walls. In the Aqueduct, clear the wall at 860 m, then watch for the mosasaur at 952 m. | Time seven breakers in driving rain. |
+| Jump the six sunken walls. In the Aqueduct, clear the wall at 860 m, then watch for the crocodile at 952 m. | Time seven breakers in driving rain. |
 | **7 · The Crystal Deep** | **8 · The Ash Coast** |
 | ![Purple crystals at Amethyst Hall](Preview/Level7-2.jpg) | ![Volcanic shore at Lava Falls](Preview/Level8-2.jpg) |
 | Cross eight crystal seams through the caves. | Surf past Lava Falls over nine molten ridges. |
@@ -57,11 +96,11 @@ These rewards and distances describe the starting board. Upgrades improve your r
 
 ![Two paths open up on the Lost Coast](Preview/Fork.jpg)
 
-**Ride the wake.** Watch for an elasmosaur or mosasaur crossing ahead. Follow the blue foam on the water using the steering keys or a drag. Riding the wake accelerates the board and earns **2 amber per 12 m**. Your distance carries across the three encounters in a ride. Jumping or drifting outside the foam stops the meter until you return.
+**Ride the wake.** Watch for a whale, giant octopus or crocodile crossing ahead. Follow the blue foam on the water using the steering keys or a drag. Riding the wake accelerates the board and earns **2 amber per 12 m**. Your distance carries across the three encounters in a ride. Jumping or drifting outside the foam stops the meter until you return.
 
 | The Lost Coast | The Ice Passage |
 | --- | --- |
-| ![An elasmosaur crossing the channel](Preview/Elasmosaur.jpg) | ![A mosasaur surfacing in Mammoth Fjord](Preview/Mosasaur.jpg) |
+| ![A whale crossing the channel](Preview/Whale.jpg) | ![A giant octopus surfacing in Mammoth Fjord](Preview/Octopus.jpg) |
 
 ## Jump for gold coins
 
@@ -125,6 +164,9 @@ Using the Mac preview or an external keyboard on iPhone or iPad? Hold **Space** 
 | Choose a level at the harbor | **← / →** or **1–9** and **0** for level 10 |
 | Steer | Hold **←** or **→**, or use **A** and **D**. Release to hold your line. |
 | Jump | **Space**, **↑** or **W** |
+| Aerial trick | **J** spin, **K** flip, **L** grab while rising |
+| Surf Club | **B**, then **A / D** to switch tabs, **arrows** to select, **Enter** to buy or equip |
+| Night and ghost | **N** for night on a finished course, **R** for its recorded ghost |
 | Gear shop | **G** to open, **A / D** for tabs, **arrows** to select, **Enter** to buy one rank |
 | Pause or resume | **Esc** or **P** |
 | Cancel a charge or close a menu | **Esc** |
@@ -146,7 +188,7 @@ Pause and choose **End & collect** to bank a partial ride. Each level has its ow
 
 ## Build
 
-Open **Tidefall.xcodeproj** with Xcode 16 or newer, select the **Tidefall** scheme and run on an iOS 17+ iPhone or iPad simulator in landscape. For hardware, select your signing team and an available bundle identifier. If the Metal compiler is missing, use [Xcode Components](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components). There are no package dependencies or services to configure.
+Open **Tidefall.xcodeproj** with Xcode 16 or newer, select the **Tidefall** scheme and run on an iOS 17+ iPhone or iPad simulator. For hardware, select your signing team and an available bundle identifier. If the Metal compiler is missing, use [Xcode Components](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components). There are no package dependencies or services to configure.
 
 The [iOS workflow](.github/workflows/ios.yml) is set up for public main-branch pushes or manual dispatch. It checks the Swift simulation, builds for Simulator, checks bundled resources, launches The Lost Coast on iPhone and The Ice Passage on iPad, and retains launch screenshots for one day. No distribution signing or deployment is performed.
 
@@ -156,8 +198,9 @@ On a Mac with current Swift command-line tools, run these scripts from the repos
 
 - `bash Tests/check.sh` exercises keyboard and touch controls, all ten courses, full shortcut and wake runs, precision landing windows, sequential coin pickups at starting and maximum gear ranks, fatal reef, barrier and animal contacts, safe wake edges, shelf timing and rewards, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
 - `Tests/SpeedRideChecks.swift` checks late takeoffs at 38 m/s with a landing boost, then rides each course on the main and gold routes with fully upgraded gear and a 300 ms delay before jumping.
+- `Tests/PassageChecks.swift` rides all ten levels on starter and max gear, follows the cave takeoff cue with a 300 ms delay, lands three tricks, retrieves the crystal and checks the ghost at the finish.
 - `bash Tests/motion.sh` checks the Metal renderer on a Mac with a GPU. It holds time still, changes distance and measures the direction of water and shoreline movement in all 30 regions.
-- `bash Tests/capture.sh` renders 99 screen states in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
+- `bash Tests/capture.sh` renders harbor, encounter, challenge and results screens in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
 - `bash Tests/preview.sh` builds **Tidefall Preview.app** for the current Mac. Move any previous preview aside before rebuilding.
 
 The Mac preview uses the same SwiftUI game and Metal ocean as iOS. It compiles the bundled shader while the harbor is showing. Haptics are available on supported iOS hardware. The simulator and real hardware are still needed to qualify touch response, frame pacing, speaker mix and interruptions. The generated `.build` directory and local preview app are disposable after testing.
@@ -166,6 +209,7 @@ The Mac preview uses the same SwiftUI game and Metal ocean as iOS. It compiles t
 
 - **Expedition.swift** defines the ten crossings and their 30 regions. **Channels.swift** places shortcuts and creature wakes.
 - **Voyage.swift** runs the physics in 1/120-second steps. Each course supplies both projected artwork and collision checks.
+- **Legends.swift** handles boards, tricks, caves and stamp rewards. **Peril.swift** tracks pursuit, **Ghost.swift** records the fastest crossings, and **Climate.swift** and **Spectacle.swift** draw the encounters.
 - **Seascape.swift** projects [icebergs, sea stacks, reefs and distant panoramas](ART.md) at different depths. **OceanRenderer.swift** and **Water.metal** project the view onto the waves. The water texture moves with board travel and steering, while wind ripples evolve over time.
 - **Instrument.swift** creates the musical notes and effects in memory. The pulse follows speed, the harmony changes along the coast, and amber pickups and current chains play additional notes. The mix responds to the board's turn and height. Music, effects and haptics have independent controls.
 - **Keyboard.swift** handles physical keyboards. **Session.swift** coordinates input, fixed steps, audio and local rewards. **Interface.swift** draws the controls and menus.
