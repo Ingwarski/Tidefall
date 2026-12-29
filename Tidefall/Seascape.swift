@@ -187,6 +187,14 @@ struct Camera {
     var cameraX: Double { run.x * 0.73 }
     var tail: Double { title ? h*(0.917+tension*0.048) : h*0.849 }
     var wakeOffset: Double { quiet ? 0 : sin(run.distance*0.36 + time*2.3)*0.006*h }
+    var jumpScale: Double { h*0.112 }
+    func animalVerticalScale(depth: Double) -> Double {
+        // The camera crops horizontally on a tablet. Near contact, the fin
+        // and the board must still use the same vertical metres on any screen.
+        let t = min(1,max(0,depth/18))
+        let focal = jumpScale*9.6
+        return (focal + (zoom-focal)*t*t*(3-2*t))/(9.6+depth)
+    }
     func project(_ x: Double, _ z: Double) -> CGPoint {
         let ratio = 9.6 / (z + 9.6)
         return CGPoint(x:center + (x-cameraX)*zoom*ratio/9.6, y:horizon + (tail-horizon)*ratio)
@@ -274,7 +282,7 @@ struct Camera {
         drift(c)
         if !quiet && !polar { flight(c) }
         if !title {
-            var animal = run.wakes.first { run.distance > $0.start-82 && run.distance < $0.end }
+            var animal = run.wakes.first { run.distance > $0.start-82 && run.distance < $0.crossing+3 }
             for fork in run.forks where fork.exit >= run.distance && fork.entrance-run.distance < 90 {
                 gate(c,fork)
             }
@@ -770,7 +778,7 @@ struct Camera {
         let size = h*(0.245 + takeoff*0.202 + 0.028*tension)
         let sx = project(run.x,0).x
         let base = tail + wakeOffset
-        let sy = base - run.altitude*h*0.112
+        let sy = base - run.altitude*jumpScale
         let lean = run.lateral*0.016 + (quiet ? 0 : sin(time*2)*0.016)
         c.color(0.014,0.09,0.1,0.42)
         c.oval(sx,base-size*0.045,size*0.26,size*0.061)
@@ -894,31 +902,28 @@ private extension Camera {
     }
 
     func depth(of wave: Wake) -> Double {
-        10 + (wave.end-run.distance)*0.23
+        wave.crossing-run.distance
     }
 
     func giant(_ c: CGContext, _ wave: Wake) {
-        let travel = run.distance - wave.start
-        let fraction = (travel+82)/160
-        let left = wave.to < wave.from
-        let side = left ? -1.0 : 1.0
-        let depth = depth(of: wave)
-        let center = wave.x(at:run.distance+depth) + side*(travel+9)*0.47
-        let p = project(center,depth)
+        let depth = depth(of:wave)
+        let side = wave.direction
+        let p = project(wave.center(at:run.distance),depth)
         let unit = zoom/(9.6+depth)
-        let species = (Int(wave.first/500) + (polar ? 1 : 0)) % 2
-        let creature = art.giants[species]
-        let length = species == 0 ? 38.0 : 42.0
+        let creature = art.giants[wave.species]
+        let length = wave.length
         let height = length * Double(creature.height)/Double(creature.width)
-        // A long, shallow breach. Only the part above the waves is visible.
-        let rise = sin(.pi*fraction)
-        let lift = height*(rise*rise*0.83 - 0.24) + 0.22*sin(time*2.2)
-        let pitch = -0.17*cos(.pi*fraction)
-        guard lift > -1.7 else { return }
+        // Rise from the water, then settle at the precise silhouette used by
+        // the collision check. A close pass carries the animal behind the rider.
+        let t = min(1,max(0,depth/99))
+        let dive = max(0,(t-0.56)/0.44)
+        let lift = Wake.waterline*length/1254 + height*(0.19*sin(.pi*t)-0.84*dive*dive)
+        let pitch = -0.12*sin(.pi*t)
+        guard lift > -0.3 else { return }
         c.saveGState()
         c.translateBy(x:p.x,y:p.y)
-        c.scaleBy(x:side*unit,y:unit)
-        c.setAlpha(min(1,max(0,(lift+1.7)/3)))
+        c.scaleBy(x:side*unit,y:animalVerticalScale(depth:depth))
+        c.setAlpha(min(1,max(0,(lift+0.3)/1.2))*min(1,(depth+3)/2))
         let shadow = max(0, min(1,lift/4))
         c.color(0.025,0.09,0.1,0.63*shadow)
         c.oval(-2,0,length*0.49,0.45)
@@ -955,8 +960,8 @@ private extension Camera {
             let u = n/250
             let age = (time*1.48+n*0.618).truncatingRemainder(dividingBy:1)
             let cross = (u-0.5)*length
-            let offset = cross - 2.2*age
-            let height = 0.16 + abs(sin(n*7.278)) * (0.58+pow(abs(2*u-1),3)*1.7)
+            let offset = cross - 0.95*age
+            let height = 0.09 + abs(sin(n*7.278)) * (0.32+pow(abs(2*u-1),3)*0.56)
             let y = 4*age*(1-age)*height
             let radius = 0.05+0.065*cos(n*12.5)*cos(n*12.5)
             c.color(0.78,0.94,0.98,0.43+0.27*sin(n))

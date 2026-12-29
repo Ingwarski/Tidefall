@@ -365,6 +365,15 @@ struct TidefallView: View {
     private func rideHint(_ ride: Voyage, _ cue: Voyage.CoinCue?) -> (text: String, tint: Color)? {
         let ice = ride.level.isPolar
         let jump = game.hasKeyboard ? "Press Space" : "Tap to jump"
+        if let wave = ride.animalWarning {
+            if ride.jumpWindow {
+                // A reef may guard the entry to the wake. Steering alone is
+                // too late once the board is already in that rock's jump window.
+                let action = game.hasKeyboard ? "Space + steer" : "Swipe up and"
+                return (wave.direction > 0 ? "← \(action) left" : "\(action) right →", .gold)
+            }
+            return (wave.direction > 0 ? "← Avoid the animal" : "Avoid the animal →", .gold)
+        }
         if ride.shortcutJump { return ("Gold shortcut  ·  \(jump)", .gold) }
         if ride.jumpWindow {
             let hazard = ride.shelfAhead ? ride.level.barrierName : (ice ? "Ice floe" : "Reef")
@@ -427,7 +436,11 @@ struct TidefallView: View {
                 let level = game.ride.level
                 let next = game.canAdvance ? level.next : nil
                 let success = next == nil ? "Final crossing complete" : "Level \(level.rawValue) complete"
-                heading(game.ride.arrived ? success : (game.newRecord ? "Personal best" : "Ride complete"))
+                switch game.ride.crash {
+                case .reef: heading(level.isPolar ? "Ice floe collision" : "Reef collision")
+                case .animal: heading("Animal collision")
+                case nil: heading(game.ride.arrived ? success : (game.newRecord ? "Personal best" : "Ride complete"))
+                }
                 Text("\(Int(game.ride.distance)) m").font(.system(size:compact ? 46 : 62,weight:.medium,design:.serif))
                 HStack(spacing:22) {
                     Label("+\(game.ride.haul) amber",systemImage:"diamond.fill").foregroundStyle(Color.gold)
@@ -494,8 +507,8 @@ struct TidefallView: View {
                     } else {
                         tip("arrow.up", game.hasKeyboard ? "Jump reefs with Space, ↑ or W. Reach 1,500 m." : "Tap or swipe up to clear reefs. Reach 1,500 m.")
                     }
-                    tip("circle.inset.filled","Jump along the trail for \(Voyage.coinValue) amber per coin.")
-                    tip("chevron.up.2","Land on the turquoise arrows for extra speed.")
+                    tip("circle.inset.filled","Jump for \(Voyage.coinValue) amber per coin. Land on turquoise for speed.")
+                    tip("exclamationmark.triangle",level.isPolar ? "Ice floes and animals end your ride on contact." : "Reefs and animals end your ride on contact.")
                     tip("arrow.triangle.branch","Jump between the gold buoys for \(game.book.shortcutReward) amber.")
                     tip("water.waves","Ride the creature’s blue wake for \(game.book.wakeReward) amber every \(Voyage.wakeInterval) m.")
                 }.font(.system(size:compact ? 15 : 17,weight:.medium))

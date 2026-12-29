@@ -75,6 +75,8 @@ enum MotionChecks {
             ride.altitude = t == 2.4 ? 1.4 : 0
             for (w,h) in [(844.0,390.0), (1024,768), (1280,720)] {
                 let camera = Camera(run: ride, time: t, title: false, tension: 0, quiet: false, w: w, h: h)
+                precondition(abs(camera.animalVerticalScale(depth:0)-camera.jumpScale) < 1e-8)
+                precondition(abs(camera.animalVerticalScale(depth:18)-camera.zoom/27.6) < 1e-8)
                 precondition(camera.frame.movement.y == 0, "Water must follow the center line")
                 for z in [0.0, 4, 16, 60, 170] {
                     precondition(camera.project(0, z).x == w / 2, "Straight ride projected off center")

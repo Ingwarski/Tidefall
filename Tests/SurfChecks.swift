@@ -59,9 +59,11 @@ extension Checks {
                 advance(&missed, to: fork.rockZ - 20)
                 precondition(!missed.shortcutJump && !missed.jumpWindow)
                 advance(&safe, to: fork.exit + 1)
-                advance(&missed, to: fork.exit + 1)
+                advance(&missed, to: fork.rockZ)
                 precondition(safe.reefs == 0 && safe.shortcuts == 0 && safe.chain == 1)
-                precondition(missed.reefs > 0 && missed.shortcutAmber == 0)
+                precondition(missed.finished && missed.crash == .reef && missed.speed == 0)
+                precondition(missed.reefs == 1 && !missed.onShortcut && missed.shortcutAmber == 0)
+                precondition(missed.distance < fork.exit && missed.step(dt,gear:gear).isEmpty)
 
                 var peeledOff = approach(start, fork.goldX)
                 advance(&peeledOff, to:fork.rockZ-15)

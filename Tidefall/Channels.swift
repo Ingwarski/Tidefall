@@ -33,8 +33,38 @@ struct Wake {
         let t = min(1, max(0, (z-first)/55))
         return from + (to-from)*t*t*(3-2*t)
     }
-    init(_ lanes: [Double], turn: Int) {
+    // The animal swims across the course, leaving a clear passage down the
+    // blue wake. Its last tail position is measured at the board's waterline.
+    let species: Int
+    var crossing: Double { first + 5 }
+    var direction: Double { from > 0 ? -1 : 1 }
+    var length: Double { species == 0 ? 16 : 18 }
+    var tail: Double { x(at:crossing) + direction * 4 }
+    func center(at distance: Double) -> Double {
+        tail + direction * (length/2 + (distance-crossing)*0.29)
+    }
+
+    // Upper silhouette in the same 1254 x 404 sprite space as Camera.giant.
+    // Sample the highest part under the board, allowing a clean jump over a low tail.
+    private static let outlines: [[Double]] = [
+        [196,185,172,159,147,131,111,99,98,100,114,134,148,137,111,73,40,19,13,13],
+        [16,24,65,133,160,158,139,119,104,97,93,93,94,101,108,109,109,111,114,118]
+    ]
+    static let waterline = 211.0
+    func touches(_ x: Double, altitude: Double) -> Bool {
+        let along = (x-tail)*direction
+        guard along > -0.36 && along < length+0.36 else { return false }
+        let outline = Self.outlines[species]
+        let scale = Double(outline.count)/length
+        let start = max(0,Int((along-0.36)*scale))
+        let end = min(outline.count-1,Int((along+0.36)*scale))
+        let height = (Self.waterline - outline[start...end].min()!) * length/1254
+        return altitude < height
+    }
+
+    init(_ lanes: [Double], turn: Int, polar: Bool) {
         first = Double(turn*60 + 50)
+        species = (Int(first/500) + (polar ? 1 : 0)) % 2
         from = lanes[turn]
         to = lanes[turn+1]
     }
@@ -48,7 +78,7 @@ extension Level {
         return zip(turns,level.world.gold).map { Fork(level.world.lanes, turn:$0, gold:$1) }
     }
     private static let swells: [[Wake]] = allCases.map { level in
-        [5,13,21].map { Wake(level.world.lanes, turn:$0) }
+        [5,13,21].map { Wake(level.world.lanes, turn:$0, polar:level.isPolar) }
     }
     var forks: [Fork] { Self.routes[rawValue-1] }
     var wakes: [Wake] { Self.swells[rawValue-1] }
@@ -68,6 +98,13 @@ extension Voyage {
     }
     var activeWake: Wake? {
         wakes.first { distance >= $0.start && distance < $0.end }
+    }
+    var animalWarning: Wake? {
+        guard !finished else { return nil }
+        return wakes.first { wave in
+            let ahead = wave.crossing-distance
+            return ahead > 0 && ahead <= min(60,speed*1.65) && wave.touches(x,altitude:0)
+        }
     }
     var ridingWake: Bool {
         guard !finished, altitude == 0, vertical == 0, let wake = activeWake else { return false }

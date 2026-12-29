@@ -91,6 +91,11 @@ enum Capture {
         frame("IceFork",568,320)
         position(335,2)
         frame("Mosasaur",1024,768,1)
+        let firstAnimal = s.ride.wakes[0]
+        position(firstAnimal.crossing-0.1,firstAnimal.tail-0.6)
+        s.ride.altitude = 2.4
+        frame("FinTablet",1024,768,1)
+        s.ride.altitude = 0
         s.ride.wakeMetres = 28
         position(366,2.5)
         frame("IceWake")
@@ -166,6 +171,9 @@ enum Capture {
         frame("Shortcut")
         position(309,-2)
         frame("Approach")
+        position(338,0)
+        precondition(s.ride.jumpWindow && s.ride.animalWarning?.direction == 1)
+        frame("ReefAndAnimal",568,320)
         position(338,-5)
         frame("Elasmosaur")
         s.ride.wakeMetres = 23
@@ -215,6 +223,29 @@ enum Capture {
                 s.back()
             }
             s.harbor()
+        }
+        s.select(.coast)
+        s.book = Journal()
+        for cause in [Crash.reef,.animal] {
+            s.accessibleLaunch()
+            var warning = false
+            while s.screen == .riding && now < 800 {
+                if cause == .animal {
+                    let v = s.ride
+                    let next = v.marks[v.passed...].first { $0.kind == .current }
+                    s.steer(v.distance >= 290 ? 3.5 : (next?.x ?? v.x))
+                    if v.distance >= 330 && !warning {
+                        precondition(v.animalWarning != nil)
+                        frame("AnimalWarning")
+                        warning = true
+                    }
+                }
+                now += 1/60
+                s.advance(to:now)
+            }
+            precondition(s.screen == .logbook && s.ride.crash == cause)
+            frame(cause == .reef ? "ReefCrash" : "AnimalCrash",568,320)
+            s.continueRide()
         }
     }
 }

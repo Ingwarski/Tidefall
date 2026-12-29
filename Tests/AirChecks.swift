@@ -78,8 +78,8 @@ extension Checks {
         let dt = 1.0/120
         var upgraded = Journal()
         for item in [Gear.springs, .magnet, .guardRails] { upgraded.rig[item.rawValue] = 4 }
-        func approach(_ z: Double, x: Double, gear: Journal) -> Voyage {
-            var ride = Voyage()
+        func approach(_ z: Double, x: Double, gear: Journal, level: Level = .coast) -> Voyage {
+            var ride = Voyage(level:level)
             ride.launch(1,gear:gear)
             ride.distance = z - 0.05
             ride.passed = ride.marks.prefix { $0.z < ride.distance }.count
@@ -116,14 +116,22 @@ extension Checks {
         let base = flight(Journal()), high = flight(upgraded)
         precondition(abs(high.peak/base.peak - 1.4) < 0.01 && abs(high.ticks-base.ticks) <= 1)
         let reef = Voyage.course.first { $0.kind == .reef }!
-        func impactSpeed(_ gear: Journal) -> Double {
+        for gear in [Journal(),upgraded] {
             var ride = approach(reef.z,x:reef.x,gear:gear)
             _ = ride.step(dt,gear:gear)
-            precondition(ride.reefs == 1)
+            precondition(ride.reefs == 1 && ride.finished && ride.crash == .reef && ride.speed == 0)
+        }
+        // Guard rails still reduce a missed barrier's speed penalty.
+        let shelf = Voyage.iceCourse.first { $0.kind == .shelf }!
+        func impactSpeed(_ gear: Journal) -> Double {
+            var ride = approach(shelf.z,x:shelf.x,gear:gear,level:.ice)
+            _ = ride.step(dt,gear:gear)
+            precondition(ride.impact > 0 && !ride.finished && ride.crash == nil && ride.shelvesCleared == 0)
             return ride.speed
         }
         let delta = 29 - (0.66 + 29*29*0.00135)*dt
         let fullLoss = delta - impactSpeed(Journal())
+        precondition(fullLoss > 0)
         precondition(abs((delta - impactSpeed(upgraded)) / fullLoss - 0.40) < 0.0001)
         print("PASS sequential coin trails, late and missed jumps, single credit, magnet, springs and guard rails")
     }

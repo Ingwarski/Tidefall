@@ -1,6 +1,7 @@
 import Foundation
 
 enum Screen { case harbor, drawing, riding, paused, outfitter, logbook, guide, settings }
+enum Crash { case reef, animal }
 enum Signal: Equatable { case spring, leap, settle, amber, current, rock, landfall, purchase, perfect, shortcut, breach }
 enum Gear: Int, CaseIterable {
     // The first six positions must keep their original save indices.
@@ -15,7 +16,7 @@ enum Gear: Int, CaseIterable {
         case .fin: return ("Fin","wind","Sharper turns")
         case .springs: return ("Springs","arrow.up.to.line","Jump 10% higher")
         case .magnet: return ("Magnet","scope","+0.5 m pickup range")
-        case .guardRails: return ("Guard rails","shield.lefthalf.filled","−15% impact loss")
+        case .guardRails: return ("Guard rails","shield.lefthalf.filled","−15% barrier loss")
         case .keel: return ("Keel","arrow.triangle.turn.up.right.diamond","−20% turn drag")
         case .trimmer: return ("Trim tabs","arrow.left.and.right","+0.3 m current reach")
         case .grip: return ("Deck grip","target","+0.25 m landing aim")
@@ -253,6 +254,7 @@ struct Voyage {
     var shelvesCleared = 0
     var clearedShelf = false
     var finished = false
+    private(set) var crash: Crash?
     var zone: Int { min(2, Int(distance/500)) }
     var shore: String { level.shores[zone] }
     var nextShore: String { zone + 1 < level.shores.count ? level.shores[zone+1] : "Finish" }
@@ -347,6 +349,20 @@ struct Voyage {
         speed -= 0.65 * (1 - 0.2*Double(rig.rank(.wax)))
         return true
     }
+    // Stop the fixed-step loop at the contact plane. Session banks this ride
+    // through its existing single-use ticket, just as for running out of speed.
+    private mutating func wipeout(_ cause: Crash, at z: Double) -> [Signal] {
+        crash = cause
+        distance = z
+        impact = 0.65
+        speed = 0
+        lateral = 0
+        chain = 0
+        onShortcut = false
+        finished = true
+        return [.rock]
+    }
+
     mutating func step(_ dt: Double, gear: Journal) -> [Signal] {
         guard !finished, dt > 0 else { return [] }
         var cues = [Signal]()
@@ -390,6 +406,12 @@ struct Voyage {
             onShortcut = false
         }
         distance = min(Self.goal, distance + forwardSpeed*dt)
+        // Each animal crosses open water between the first pad and the next
+        // pickup. The foam alongside it stays safe, even on a fully geared board.
+        if let animal = activeWake, previous < animal.crossing, distance >= animal.crossing,
+           animal.touches(x, altitude:altitude) {
+            return wipeout(.animal,at:animal.crossing)
+        }
         if let wake {
             let prior = wakeAmber
             wakeMetres += min(wake.end, distance) - previous
@@ -462,9 +484,10 @@ struct Voyage {
                     }
                     break
                 }
+                reefs += 1
+                if m.kind == .reef { return cues + wipeout(.reef,at:m.z) }
                 impact = 0.65
                 chain = 0
-                reefs += 1
                 let reduction = 0.15 * Double(gear.rank(.guardRails))
                 speed = max(0, speed - (speed*0.26 + 1.6)*(1-reduction))
                 cues.append(.rock)

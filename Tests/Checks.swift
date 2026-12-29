@@ -54,10 +54,16 @@ struct Checks {
         pro.rig[0...2] = [4,4,4]
         let equipped = cross(1,pro,following:false)
         let equippedSkilled = cross(1,pro,following:true)
-        precondition(low.distance < full.distance && full.distance < equipped.distance)
-        precondition(skilled.arrived && skilled.longest == 25 && skilled.reefs == 0)
-        precondition(equippedSkilled.arrived && full.reefs > 0)
         let reefs = Voyage.course.filter { $0.kind == .reef }
+        // Straight runs all end at the same rock. Compare the time needed to
+        // reach it, so charge and launch upgrades still have to improve speed.
+        for run in [low,full,equipped] {
+            precondition(run.finished && !run.arrived && run.crash == .reef && run.speed == 0)
+            precondition(run.reefs == 1 && abs(run.distance - reefs[0].z) < 0.33)
+        }
+        precondition(low.time > full.time && full.time > equipped.time)
+        precondition(skilled.arrived && skilled.longest == 25 && skilled.reefs == 0)
+        precondition(equippedSkilled.arrived && equippedSkilled.reefs == 0)
         for (first,second) in zip(reefs,reefs.dropFirst()) where second.z-first.z < 10 {
             precondition(abs(first.x-second.x) > first.size+second.size+0.72)
         }
@@ -85,6 +91,8 @@ struct Checks {
             _ = surface.step(1.0/120,gear:b)
             _ = flying.step(1.0/120,gear:b)
         }
+        precondition(surface.crash == .reef && surface.finished && surface.speed == 0)
+        precondition(!flying.finished && flying.crash == nil && flying.distance > surface.distance)
         precondition(surface.reefs == 1 && flying.reefs == 0 && flying.altitude == 0)
         precondition(flying.speed > surface.speed && flying.clearance > 0 && surface.clearance == 0)
         var tracker = Voyage()
@@ -94,7 +102,7 @@ struct Checks {
             precondition(tracker.nextShore == name && tracker.metresToNext == remaining)
         }
         print("PASS reef warning, jump confirmation and distance to the next coast")
-        print("PASS power, finish, gear, current chains, reef damage, jump timing and landing")
+        print("PASS power, finish, gear, current chains, fatal reefs, jump timing and landing")
     }
     @MainActor static func controls(_ defaults: UserDefaults) {
         let s = Session(store:defaults,audible:false)
@@ -191,6 +199,8 @@ struct Checks {
         air(isolated)
         isolated.removePersistentDomain(forName:suite)
         surf(isolated)
+        isolated.removePersistentDomain(forName:suite)
+        crashes(isolated)
         isolated.removePersistentDomain(forName:suite)
         let six = #"{"bank":369,"best":1422,"iceBest":1104,"lastLevel":2,"passages":7,"rig":[1,2,3,4,2,1],"music":false,"effects":true,"haptics":false}"#
         isolated.set(Data(six.utf8),forKey:"tidefall.v1")
