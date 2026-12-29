@@ -185,5 +185,36 @@ enum Capture {
         s.buy(.guardRails)
         frame("Gear")
         frame("GearTablet",1024,768,1)
+        for page in 1...2 {
+            s.selectGearPage(page)
+            frame("GearPage\(page)",568,320)
+            frame("GearPageTablet\(page)",1024,768,1)
+        }
+        s.back()
+        s.harbor()
+        for level in Level.allCases.dropFirst(2) {
+            s.select(level)
+            let n = level.rawValue
+            s.book.rig = (0..<18).map { min(4,max(0,[0,1,8,20,40,60,70,72][n-3]-4*$0)) }
+            frame("Harbor\(n)",568,320)
+            s.accessibleLaunch()
+            s.ride.vertical = 0
+            s.ride.boost = 0
+            for (index,distance) in [93.0,626,1183].enumerated() {
+                position(distance,0)
+                frame("Level\(n)-\(index+1)")
+            }
+            position(244,level.world.lanes[3])
+            frame("Jump\(n)")
+            position(Voyage.goal,0)
+            s.bankRun()
+            if level == .comet {
+                frame("FinalResult",568,320)
+                s.show(.outfitter)
+                frame("MaxGear",568,320)
+                s.back()
+            }
+            s.harbor()
+        }
     }
 }

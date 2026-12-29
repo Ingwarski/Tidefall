@@ -131,6 +131,61 @@ extension Checks {
         #endif
         shopKeys(defaults)
         straightLine(defaults)
+        levelKeys(defaults)
+    }
+
+    @MainActor static func levelKeys(_ defaults: UserDefaults) {
+        let game = Session(store:defaults, audible:false)
+        game.book = Journal()
+        func press(_ key: SurfKey) {
+            precondition(game.key(key, down:true))
+            precondition(game.key(key, down:false))
+        }
+        let keys: [SurfKey] = [.one, .two, .three, .four, .five, .six, .seven, .eight, .nine, .zero]
+        precondition(Level.allCases.count == keys.count)
+        for (index, key) in keys.enumerated() {
+            press(key)
+            let level = Level.allCases[index]
+            precondition(game.ride.level == level && game.best(for:level) == 0)
+            game.accessibleLaunch()
+            precondition(!game.key(index == 0 ? .two : .one, down:true))
+            game.cycleLevel(1)
+            precondition(game.ride.level == level)
+            game.ride.distance = Double((index + 1) * 100)
+            game.bankRun()
+            precondition(game.newRecord && !game.canAdvance)
+            press(.enter)
+            precondition(game.screen == .harbor && game.ride.level == level)
+        }
+        let saved = Session(store:defaults, audible:false)
+        precondition(saved.ride.level == .comet)
+        for level in Level.allCases {
+            precondition(saved.best(for:level) == level.rawValue * 100)
+        }
+        press(.right)
+        precondition(game.ride.level == .coast)
+        press(.left)
+        precondition(game.ride.level == .comet)
+        game.cycleLevel(1)
+        // Isolate results navigation from the separate full-ride physics tests.
+        for level in Level.allCases {
+            precondition(game.ride.level == level)
+            game.accessibleLaunch()
+            game.ride.distance = Voyage.goal
+            game.bankRun()
+            precondition(game.canAdvance == (level != .comet))
+            precondition(game.best(for:level) == Int(Voyage.goal))
+            press(.enter)
+        }
+        precondition(game.screen == .harbor && game.ride.level == .comet)
+        game.key(.right, down:true)
+        game.key(.right, down:true)
+        precondition(game.ride.level == .coast)
+        game.accessibleLaunch()
+        game.advance(to:100)
+        game.advance(to:100.1)
+        precondition(game.ride.x == 0 && game.ride.lateral == 0 && !game.isHeld(.right))
+        print("PASS ten harbor keys, independent records, wraparound, progression and neutral launch")
     }
 
     @MainActor static func straightLine(_ defaults: UserDefaults) {
@@ -186,7 +241,7 @@ extension Checks {
                              "Release and focus loss must both stop steering on \(level)")
             }
         }
-        print("PASS straight launch, jump, mirrored steering, release and focus loss on both levels")
+        print("PASS straight launch, jump, mirrored steering, release and focus loss on all levels")
     }
 
     @MainActor static func shopKeys(_ defaults: UserDefaults) {
@@ -227,9 +282,34 @@ extension Checks {
         precondition(game.book.bank == once.bank - once.cost(.board)!)
         game.buy(.magnet)
         precondition(game.selectedGear == .magnet && game.book == Journal.load(defaults))
+        press(.d)
+        precondition(game.gearPage == 1 && game.selectedGear.rawValue == 6)
+        press(.right)
+        press(.down)
+        precondition(game.selectedGear.rawValue == 10)
+        press(.enter)
+        precondition(game.book.rig[10] == 1)
+        press(.three)
+        press(.right)
+        press(.down)
+        press(.down)
+        precondition(game.gearPage == 2 && game.selectedGear.rawValue == 17)
+        press(.enter)
+        precondition(game.book.rig[17] == 1 && Journal.load(defaults) == game.book)
+        press(.left)
+        precondition(game.selectedGear.rawValue == 14)
+        press(.d)
+        precondition(game.gearPage == 0)
+        press(.two)
+        precondition(game.gearPage == 1)
+        press(.one)
+        precondition(game.gearPage == 0)
+        game.key(.a, down:true)
+        game.key(.a, down:true)
+        precondition(game.gearPage == 2)
         game.key(.left, down: true)
         press(.escape)
-        precondition(game.screen == .harbor && !game.isHeld(.left))
+        precondition(game.screen == .harbor && !game.isHeld(.left) && !game.isHeld(.a))
         print("PASS gear navigation, purchase cost, key repeats, insufficient amber and return")
     }
 
@@ -253,6 +333,9 @@ extension Checks {
         for (mac, hardware, mapped) in [
             (kVK_LeftArrow, GCKeyCode.leftArrow, SurfKey.left), (kVK_RightArrow, .rightArrow, .right),
             (kVK_ANSI_1, .one, .one), (kVK_ANSI_2, .two, .two),
+            (kVK_ANSI_3, .three, .three), (kVK_ANSI_4, .four, .four), (kVK_ANSI_5, .five, .five),
+            (kVK_ANSI_6, .six, .six), (kVK_ANSI_7, .seven, .seven), (kVK_ANSI_8, .eight, .eight),
+            (kVK_ANSI_9, .nine, .nine), (kVK_ANSI_0, .zero, .zero),
             (kVK_DownArrow, .downArrow, .down), (kVK_ANSI_G, .keyG, .g),
             (kVK_ANSI_A, .keyA, .a), (kVK_ANSI_D, .keyD, .d), (kVK_ANSI_W, .keyW, .w),
             (kVK_UpArrow, .upArrow, .up), (kVK_Space, .spacebar, .space), (kVK_Escape, .escape, .escape),

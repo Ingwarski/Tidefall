@@ -75,7 +75,8 @@ extension Checks {
             precondition(game.ride.shelvesCleared == jumps && game.best(for: level) == Int(Voyage.goal))
             precondition(game.book.bank == bank + game.ride.haul)
             press(.enter)
-            precondition(game.screen == .harbor && game.ride.level == .ice && game.ride.distance == 0)
+            let next: Level = level == .coast ? .ice : .mangrove
+            precondition(game.screen == .harbor && game.ride.level == next && game.ride.distance == 0)
         }
 
         advance(1)

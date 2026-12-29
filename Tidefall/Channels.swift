@@ -14,17 +14,12 @@ struct Fork {
     var entrance: Double { exit - 54 }
     static let radius = 2.25
 
-    private init(_ lanes: [Double], turn: Int, gold: Double) {
+    init(_ lanes: [Double], turn: Int, gold: Double) {
         exit = Double(turn*60 + 50)
         safeX = lanes[turn]
         goldX = gold
     }
-    static let coast = [(2,-4.75), (8,5.35), (18,-5.4)].map {
-        Fork(Level.coastLanes, turn:$0.0, gold:$0.1)
-    }
-    static let ice = [(2,6.0), (10,-3.4), (18,-5.2)].map {
-        Fork(Level.iceLanes, turn:$0.0, gold:$0.1)
-    }
+
 }
 
 // A wake follows the animal's path between two consecutive currents. Rendering,
@@ -38,13 +33,25 @@ struct Wake {
         let t = min(1, max(0, (z-first)/55))
         return from + (to-from)*t*t*(3-2*t)
     }
-    private init(_ lanes: [Double], turn: Int) {
+    init(_ lanes: [Double], turn: Int) {
         first = Double(turn*60 + 50)
         from = lanes[turn]
         to = lanes[turn+1]
     }
-    static let coast = [5,13,21].map { Wake(Level.coastLanes, turn:$0) }
-    static let ice = [5,13,21].map { Wake(Level.iceLanes, turn:$0) }
+
+}
+
+extension Level {
+    // The old coast bends at turn eight. Other courses branch at turn ten.
+    private static let routes: [[Fork]] = allCases.map { level in
+        let turns = level == .coast ? [2,8,18] : [2,10,18]
+        return zip(turns,level.world.gold).map { Fork(level.world.lanes, turn:$0, gold:$1) }
+    }
+    private static let swells: [[Wake]] = allCases.map { level in
+        [5,13,21].map { Wake(level.world.lanes, turn:$0) }
+    }
+    var forks: [Fork] { Self.routes[rawValue-1] }
+    var wakes: [Wake] { Self.swells[rawValue-1] }
 }
 
 extension Voyage {
@@ -54,8 +61,8 @@ extension Voyage {
     static let landingRadius = 3.5
     static let landingWidth = 1.25
 
-    var forks: [Fork] { level == .ice ? Fork.ice : Fork.coast }
-    var wakes: [Wake] { level == .ice ? Wake.ice : Wake.coast }
+    var forks: [Fork] { level.forks }
+    var wakes: [Wake] { level.wakes }
     var upcomingFork: Fork? {
         forks.first { distance >= $0.exit - 72 && distance < $0.exit }
     }
@@ -64,10 +71,10 @@ extension Voyage {
     }
     var ridingWake: Bool {
         guard !finished, altitude == 0, vertical == 0, let wake = activeWake else { return false }
-        return abs(x-wake.x(at:distance)) <= Wake.halfWidth
+        return abs(x-wake.x(at:distance)) <= wakeWidth
     }
-    var wakeAmber: Int { Int(wakeMetres) / Self.wakeInterval * Self.wakeBonus }
-    var shortcutAmber: Int { shortcuts * Self.shortcutBonus }
+    var wakeAmber: Int { Int(wakeMetres) / Self.wakeInterval * wakeReward }
+    var shortcutAmber: Int { shortcuts * shortcutReward }
 
     // The shortcut compresses 20 metres of course into 14 metres of travel,
     // without teleporting the rider or skipping any intervening pickups.
@@ -96,7 +103,7 @@ extension Voyage {
             if ahead > range + Self.landingRadius + speed*0.65 { break }
             if mark.kind == .shelf || mark.kind == .coin { return nil }
             if mark.kind == .current {
-                guard abs(x-mark.x) <= Self.landingWidth && ahead >= range - 1.5 else { return nil }
+                guard abs(x-mark.x) <= aimWidth && ahead >= range - 1.5 else { return nil }
                 return ahead <= range + Self.landingRadius ? .jump : .prepare
             }
         }
@@ -111,8 +118,9 @@ extension Voyage {
         while i > 0 && route[i-1].z >= distance - Self.landingRadius { i -= 1 }
         while i < route.count, route[i].z <= distance + Self.landingRadius {
             let pad = route[i]
-            if pad.kind == .current && abs(x-pad.x) <= Self.landingWidth {
+            if pad.kind == .current && abs(x-pad.x) <= aimWidth {
                 perfectLandings += 1
+                earned += 2 * rig.rank(.charm)
                 perfectFlash = 1.3
                 boost = 1
                 events.append(.perfect)

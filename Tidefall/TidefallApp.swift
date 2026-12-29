@@ -36,7 +36,7 @@ struct TidefallApp: App {
             .onAppear {
                 if CommandLine.arguments.contains("--ice") { session.select(.ice) }
                 session.keyboard.connect(to: session)
-                // Compile the Mac shader and prepare textures before the first launch.
+                // Compile the Mac shader before the first launch. Textures follow the selected course.
                 _ = Seascape.ocean
             }
             .onDisappear { session.keyboard.disconnect(from: session) }

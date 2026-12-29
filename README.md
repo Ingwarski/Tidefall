@@ -2,11 +2,33 @@
 
 ![Tidefall launch screen, overlooking Fern Strait](Preview/Harbor.jpg)
 
-Ride two 1,500-metre crossings on a prehistoric surfboard. Follow the amber trails and catch currents to reach the far side before you lose speed. Both levels can be finished on the starting board.
+Ride ten 1,500-metre crossings on a prehistoric surfboard. Follow the amber trails and catch currents to reach the far side before you lose speed. All ten can be finished on the starting board.
+
+## Choose your crossing
+
+Tap the level number at the harbor for the full list, use **← / →**, or press **1–9** or **0** for the last crossing. Finish a level and press **Enter** to go to the next harbor. Every 500 m takes you into a new stretch of water.
+
+The Lost Coast teaches current chains. The Ice Passage adds three full-width jumps. From level 3 onward, each course adds a barrier, tightens the gaps between rocks, narrows the currents and increases drag. Follow the raised trails and save a jump for the amber chevrons. In the later courses you’ll have to leave a creature’s wake briefly to clear a barrier.
+
+| 3 · The Mangrove Run | 4 · Amber Canyon |
+| --- | --- |
+| ![A fallen tree spans Root Channel](Preview/Jump3.jpg) | ![The fork under Sky Bridge](Preview/Level4-2.jpg) |
+| Jump four fallen trees on the way to Firefly Lagoon. | Clear five sandstone ledges before Sunset Spires. |
+| **5 · The Drowned City** | **6 · Stormbreak** |
+| ![Moonlit Temple in The Drowned City](Preview/Level5-3.jpg) | ![A breaker at Basalt Point](Preview/Jump6.jpg) |
+| Dodge pillars and jump six sunken walls. | Time seven breakers in driving rain. |
+| **7 · The Crystal Deep** | **8 · The Ash Coast** |
+| ![Purple crystals at Amethyst Hall](Preview/Level7-2.jpg) | ![Volcanic shore at Lava Falls](Preview/Level8-2.jpg) |
+| Cross eight crystal seams through the caves. | Surf past Lava Falls over nine molten ridges. |
+| **9 · Frostfall** | **10 · The Last Tide** |
+| ![Ten ice shelves on the way to Polar Eclipse](Preview/Level9-3.jpg) | ![The impact reflected on the sea in Impact Basin](Preview/Level10-2.jpg) |
+| Take ten shelves past the polar eclipse. | Survive eleven meteor ridges to reach Dawn Gate. |
 
 ## Landing boosts, shortcuts and giant wakes
 
-**Perfect landings.** Line up with the middle of the turquoise arrows. When the gold landing prompt appears, tap or press **Space**. Touch down within 3.5 m of the arrows and 1.25 m of their center line for an extra burst of speed. The burst lasts 1.3 seconds and fades as the spray settles. You can still catch an ordinary current without jumping.
+These rewards and distances describe the starting board. Upgrades improve your reach, speed and earnings.
+
+**Perfect landings.** Line up with the middle of the turquoise arrows. When the gold landing prompt appears, tap or press **Space**. Touch down within 3.5 m of the arrows and near their center line (within 1.25 m on the first two crossings, tightening to 0.49 m on the last) for an extra burst of speed. The burst lasts 1.3 seconds and fades as the spray settles. You can still catch an ordinary current without jumping.
 
 **Choose a channel.** Each region has a fork. Follow turquoise for the safe route or steer between the gold flags, jump the rock and stay inside the buoys through the last gate. The shortcut saves 6 m of travel, keeps your current chain and pays **12 extra amber**. Missing the jump costs speed. Leaving the gold lane early forfeits the bonus.
 
@@ -25,17 +47,23 @@ Ride two 1,500-metre crossings on a prehistoric surfboard. Follow the amber trai
 
 ## Jump for gold coins
 
-Follow the five gold coins along the path of your jump. On both levels, launch straight ahead, cross the first turquoise boost, then press **Space** or tap at the gold prompt. The first trail runs from **64 m to 80 m**. Later trails follow the bends. You can steer in the air.
+Follow the five gold coins along the path of your jump. On every level, launch straight ahead, cross the first turquoise boost, then press **Space** or tap at the gold prompt. The first trail runs from **64 m to 80 m**. Later trails follow the bends. You can steer in the air.
 
-Each coin adds **2 amber** as you pass it. A whole trail pays **10 amber**, or **15 amber** when you also clear an ice shelf. A late jump can still pick up the last few coins. Riding underneath earns no gold. The Lost Coast has 12 trails (60 coins) and The Ice Passage has 15 (75 coins).
+Each coin adds **2 amber** as you pass it. A whole trail on the starting board pays **10 amber**, or **15 amber** when you also clear a barrier. A late jump can still pick up the last few coins. Riding underneath earns no gold. The Lost Coast has 12 trails (60 coins) and The Ice Passage has 15 (75 coins).
 
 | The first trail | The gear shop |
 | --- | --- |
-| ![Five coins rising and falling along the surfer’s path](Preview/Coins.jpg) | ![Six upgrades with their current ranks and prices](Preview/Gear.jpg) |
+| ![Five coins rising and falling along the surfer’s path](Preview/Coins.jpg) | ![The first six board upgrades with their current ranks and prices](Preview/Gear.jpg) |
 
 ## Upgrade gear
 
-From the harbor or results screen, press **G**. Use the arrows to select gear, **Enter** to buy a rank and **Esc** to return. On touch screens, open **Upgrade gear** from the harbor and tap a price. Each item has four ranks costing **12, 30, 55 and 85 amber**. The original three items keep their ranks when you update.
+From the harbor or results screen, press **G**. Choose **Board**, **Handling** or **Rewards** with **A / D** or **1–3**. Use the arrows to select gear, **Enter** to buy a rank and **Esc** to return. On touch screens, open **Upgrade gear** from the harbor and tap a price. Each item has four ranks costing **12, 30, 55 and 85 amber**. You can buy **72 ranks** across **18 parts**. Earlier saves with three or six parts keep their ranks, amber, best distances and settings.
+
+Your first upgrade adds jade inlays to the Driftwood board. The rails and deck change again at **8 ranks** (Copper), **20** (Sapphire) and **40** (Sunfire). Any purchase counts toward the next finish. The parts you buy determine how the board rides.
+
+| Handling | Rewards |
+| --- | --- |
+| ![Handling gear and its effect on steering and speed](Preview/GearPage1.jpg) | ![Gear that increases amber rewards](Preview/GearPage2.jpg) |
 
 | Gear | Benefit per rank |
 | --- | --- |
@@ -45,6 +73,18 @@ From the harbor or results screen, press **G**. Use the arrows to select gear, *
 | Sling | Launch 2 m/s faster. |
 | Hull | Reduce water drag by 7.5%. |
 | Fin | Turn more sharply and increase maximum lateral speed by 1.7 m/s. |
+| Keel | Reduce the drag from turning by 20%. |
+| Trim tabs | Catch a current from 0.3 m farther to either side. |
+| Deck grip | Widen the perfect landing target by 0.25 m on each side. |
+| Hydrofoil | Ride the creature’s wake from 0.35 m farther to either side. |
+| Surf wax | Reduce the speed lost on takeoff by 20%. |
+| Jet fins | Add 0.5 m/s per current, up to the usual speed cap. |
+| Trail inlay | Earn 1 extra amber for a complete five-coin trail. |
+| Cross braces | Earn 1 extra amber for clearing a full-width barrier. |
+| Gold rudder | Earn 2 extra amber per successful shortcut. |
+| Wake scoop | Earn 1 extra amber per 12 m in a creature’s wake. |
+| Sun charm | Earn 2 extra amber per perfect landing. |
+| Prow crest | Earn 5 extra amber per completed crossing. |
 
 ## Level 2 · The Ice Passage
 
@@ -64,13 +104,13 @@ Using the Mac preview or an external keyboard on iPhone or iPad? Hold **Space** 
 
 | Action | Keyboard |
 | --- | --- |
-| Choose a level at the harbor | **1** for The Lost Coast or **2** for The Ice Passage |
+| Choose a level at the harbor | **← / →** or **1–9** and **0** for level 10 |
 | Steer | Hold **←** or **→**, or use **A** and **D**. Release to hold your line. |
 | Jump | **Space**, **↑** or **W** |
-| Gear shop | **G** to open, **arrows** to select, **Enter** to buy one rank |
+| Gear shop | **G** to open, **A / D** for tabs, **arrows** to select, **Enter** to buy one rank |
 | Pause or resume | **Esc** or **P** |
 | Cancel a charge or close a menu | **Esc** |
-| Continue after a ride | **Enter** advances after a Level 1 win, or returns you to the current harbor |
+| Continue after a ride | **Enter** advances after a win, or returns you to the current harbor after a miss or the final crossing |
 
 With touch or a mouse, hold the launch button until the bar turns turquoise, then release. Drag sideways on the water to steer. Tap, click or flick upward to jump a reef, floe or ice shelf. Aim to land on the turquoise chevrons. Flying over one costs you its boost.
 
@@ -96,15 +136,16 @@ The [iOS workflow](.github/workflows/ios.yml) is set up for public main-branch p
 
 On a Mac with current Swift command-line tools, run these scripts from the repository root.
 
-- `bash Tests/check.sh` exercises keyboard and touch controls, both courses, full shortcut and wake runs, precision landing windows, sequential coin pickups at starting and maximum gear ranks, shelf timing and rewards, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
-- `bash Tests/motion.sh` checks the Metal renderer on a Mac with a GPU. It holds time still, changes distance and measures the direction of water and shoreline movement in all six regions.
-- `bash Tests/capture.sh` renders 45 screen states in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
+- `bash Tests/check.sh` exercises keyboard and touch controls, all ten courses, full shortcut and wake runs, precision landing windows, sequential coin pickups at starting and maximum gear ranks, shelf timing and rewards, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
+- `bash Tests/motion.sh` checks the Metal renderer on a Mac with a GPU. It holds time still, changes distance and measures the direction of water and shoreline movement in all 30 regions.
+- `bash Tests/capture.sh` renders 91 screen states in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
 - `bash Tests/preview.sh` builds **Tidefall Preview.app** for the current Mac. Move any previous preview aside before rebuilding.
 
 The Mac preview uses the same SwiftUI game and Metal ocean as iOS. It compiles the bundled shader while the harbor is showing. Haptics are available on supported iOS hardware. The simulator and real hardware are still needed to qualify touch response, frame pacing, speaker mix and interruptions. The generated `.build` directory and local preview app are disposable after testing.
 
 ## Inside the game
 
+- **Expedition.swift** defines the ten crossings and their 30 regions. **Channels.swift** places shortcuts and creature wakes.
 - **Voyage.swift** runs the physics in 1/120-second steps. Each course supplies both projected artwork and collision checks.
 - **Seascape.swift** projects [icebergs, sea stacks, reefs and distant panoramas](ART.md) at different depths. **OceanRenderer.swift** and **Water.metal** project the view onto the waves. The water texture moves with board travel and steering, while wind ripples evolve over time.
 - **Instrument.swift** creates the musical notes and effects in memory. The pulse follows speed, the harmony changes along the coast, and amber pickups and current chains play additional notes. The mix responds to the board's turn and height. Music, effects and haptics have independent controls.

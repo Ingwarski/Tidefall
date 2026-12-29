@@ -112,8 +112,23 @@ enum MotionChecks {
     }
 
     @MainActor static func main() {
+        setbuf(stdout,nil)
         precondition(Seascape.ocean != nil, "Motion checks require the Metal ocean pipeline")
         for level in Level.allCases {
+            for rank in [0,4] {
+                var book = Journal()
+                book.rig[Gear.trimmer.rawValue] = rank
+                book.rig[Gear.foil.rawValue] = rank
+                var ride = Voyage(level:level)
+                ride.launch(1,gear:book)
+                ride.distance = 111
+                var scene = Camera(run:ride,time:8,title:false,tension:0,quiet:false,w:844,h:390)
+                precondition(scene.frame.lanes.x == Float(ride.currentRadius))
+                precondition(scene.frame.lanes.y == Float(Fork.radius))
+                ride.distance = 350
+                scene = Camera(run:ride,time:8,title:false,tension:0,quiet:false,w:844,h:390)
+                precondition(scene.frame.wake.w == Float(ride.wakeWidth))
+            }
             checkCenter(level)
             checkCoinLift(level)
             for distance in [72.0, 627, 1183] {

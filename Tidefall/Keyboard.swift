@@ -5,10 +5,14 @@ import Carbon.HIToolbox
 #endif
 
 enum SurfKey: Hashable {
-    case space, left, right, a, d, up, down, w, escape, p, g, enter, one, two
+    case space, left, right, a, d, up, down, w, escape, p, g, enter
+    case one, two, three, four, five, six, seven, eight, nine, zero
+
+    static let levelKeys: [SurfKey] = [.one, .two, .three, .four, .five, .six, .seven, .eight, .nine, .zero]
 
     static let hardware: [GCKeyCode: SurfKey] = [
-        .one: .one, .two: .two,
+        .one: .one, .two: .two, .three: .three, .four: .four, .five: .five,
+        .six: .six, .seven: .seven, .eight: .eight, .nine: .nine, .zero: .zero,
         .spacebar: .space, .leftArrow: .left, .rightArrow: .right,
         .keyA: .a, .keyD: .d, .upArrow: .up, .keyW: .w,
         .downArrow: .down, .keyG: .g,
@@ -18,7 +22,9 @@ enum SurfKey: Hashable {
     #if os(macOS)
     // Physical positions keep movement consistent across keyboard layouts.
     static let mac: [Int: SurfKey] = [
-        kVK_ANSI_1: .one, kVK_ANSI_2: .two,
+        kVK_ANSI_1: .one, kVK_ANSI_2: .two, kVK_ANSI_3: .three, kVK_ANSI_4: .four,
+        kVK_ANSI_5: .five, kVK_ANSI_6: .six, kVK_ANSI_7: .seven, kVK_ANSI_8: .eight,
+        kVK_ANSI_9: .nine, kVK_ANSI_0: .zero,
         kVK_Space: .space, kVK_LeftArrow: .left, kVK_RightArrow: .right,
         kVK_ANSI_A: .a, kVK_ANSI_D: .d, kVK_UpArrow: .up, kVK_ANSI_W: .w,
         kVK_DownArrow: .down, kVK_ANSI_G: .g,

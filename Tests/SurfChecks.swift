@@ -174,8 +174,13 @@ extension Checks {
             frames(6)
         }
         let ride = game.ride
-        precondition(game.screen == .logbook && ride.arrived && ride.reefs == 0 && ride.longest == 25)
-        precondition(ride.perfectLandings > 0 && ride.shortcuts == 3 && ride.wakeMetres > 200)
+        precondition(game.screen == .logbook && ride.arrived && ride.reefs == 0 && ride.longest == 25, "\(level) meters \(ride.distance), impacts \(ride.reefs), chain \(ride.longest)")
+        // A mandatory jump inside a wake costs up to 41 m of contact.
+        let interrupted = ride.wakes.filter { wave in
+            ride.marks.contains { $0.kind == .shelf && (wave.start...wave.end).contains($0.z) }
+        }.count
+        precondition(ride.perfectLandings > 0 && ride.shortcuts == 3 && ride.wakeMetres > 200-41*Double(interrupted),
+                     "\(level) perfect \(ride.perfectLandings), cuts \(ride.shortcuts), wake \(ride.wakeMetres)")
         precondition(ride.shortcutAmber == 36 && game.book.bank == ride.haul)
         print("PASS",level.title,ride.perfectLandings,"perfect landings,",ride.shortcuts,"shortcuts,",
               Int(ride.wakeMetres),"wake metres, chain",ride.longest)

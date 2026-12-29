@@ -13,7 +13,59 @@ private final class Artwork {
         let source = CGImageSourceCreateWithURL(url as CFURL, nil)!
         return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately:true] as CFDictionary)!
     }
-    let bays = ["dawn", "storm", "ember", "fjord", "vault", "aurora"].map { load($0, "jpg") }
+    private var crossing: Int?
+    private var bays: [CGImage] = []
+    private let lock = NSLock()
+    func bay(_ zone: Int) -> CGImage {
+        lock.lock()
+        defer { lock.unlock() }
+        let course = zone / 3
+        if course != crossing {
+            if course < 2 {
+                let names = course == 0 ? ["dawn", "storm", "ember"] : ["fjord", "vault", "aurora"]
+                bays = names.map { Self.load($0,"jpg") }
+            } else {
+                let sheet = Self.load(World.all[course].art,"jpg")
+                // Leave a small gutter at the seams for mipmap filtering.
+                bays = (0..<3).map { row in
+                    sheet.cropping(to:CGRect(x:0,y:row*512+3,width:1024,height:506))!
+                }
+            }
+            crossing = course
+        }
+        return bays[zone % 3]
+    }
+    static let waterlines = [
+        0.562,0.535,0.517, 0.514,0.497,0.486, 0.602,0.640,0.542,
+        0.600,0.660,0.644, 0.593,0.606,0.522, 0.577,0.615,0.557,
+        0.634,0.590,0.578, 0.510,0.560,0.610, 0.570,0.630,0.504, 0.557,0.528,0.550
+    ]
+    static let suns = [
+        0.655,0.504,0.59, 0.604,0.51,0.665, 0.55,0.50,0.52,
+        0.50,0.50,0.50, 0.59,0.50,0.53, 0.50,0.51,0.52,
+        0.50,0.50,0.50, 0.50,0.50,0.50, 0.50,0.51,0.50, 0.60,0.51,0.51
+    ]
+    let islands: [Level:CGImage] = {
+        let atlas = load("islands","png")
+        let order: [Level] = [.canyon,.ruins,.tempest,.geode,.caldera,.comet]
+        let tops = [33,76,35,572,625,559]
+        return Dictionary(uniqueKeysWithValues:order.enumerated().map { i,level in
+            let end = i < 3 ? 454 : 952
+            let rect = CGRect(x:(i%3)*512,y:tops[i],width:512,height:end-tops[i])
+            return (level,atlas.cropping(to:rect)!)
+        })
+    }()
+    let barriers: [Level:CGImage] = {
+        let atlas = load("barriers","png")
+        let order: [Level] = [.mangrove,.canyon,.ruins,.tempest,.geode,.caldera]
+        let bands = [(76,222),(296,422),(475,627),(646,831),(859,1019),(1083,1199)]
+        var cutouts = [Level:CGImage]()
+        for (level,(top,base)) in zip(order,bands) {
+            cutouts[level] = atlas.cropping(to:CGRect(x:0,y:top,width:1254,height:base-top))
+        }
+        cutouts[.comet] = cutouts[.caldera]
+        return cutouts
+    }()
     let rider = load("rider", "png"), reef = load("reef", "png")
     let giants: [CGImage] = {
         let atlas = load("giants","png")
@@ -73,22 +125,23 @@ private extension CGContext {
 
 struct OceanFrame {
     let zone: Int
-    let optics, movement, viewport, fork, wake: SIMD4<Float>
+    let optics, movement, viewport, fork, wake, landscape, lanes: SIMD4<Float>
 }
 
 struct Seascape: View {
-    static let ocean = OceanRenderer(bays: Artwork.shared.bays)
+    static let ocean = OceanRenderer(loadBay: Artwork.shared.bay)
     let ride: Voyage
     let clock: Double
     let title: Bool
     let tension: Double
     let still: Bool
     var live = false
+    var boardTier = 0
 
     var body: some View {
         GeometryReader { geo in
             let scene = Camera(run:ride, time:clock, title:title, tension:tension, quiet:still,
-                               w:geo.size.width, h:geo.size.height)
+                               w:geo.size.width, h:geo.size.height, boardTier:boardTier)
             ZStack {
                 if !title, let renderer = Self.ocean {
                     if live {
@@ -122,9 +175,10 @@ struct Camera {
     let tension: Double
     let quiet: Bool
     let w,h: Double
+    var boardTier = 0
     private var art: Artwork { .shared }
-    var polar: Bool { run.level == .ice }
-    var bay: Int { (polar ? 3 : 0) + run.zone }
+    var polar: Bool { run.level.isPolar }
+    var bay: Int { (run.level.rawValue-1)*3 + run.zone }
     var bob: Double { quiet ? 0 : sin(1.75*time) * h * 0.0035 }
     var horizon: Double { h*(title ? 0.56 : 0.425) + bob - (quiet ? 0 : run.altitude*h*0.014) }
     // Keep the vanishing point and the water aligned with the board at neutral.
@@ -143,19 +197,25 @@ struct Camera {
         return t*t*(3-2*t)
     }
     private var flash: Double {
-        guard !polar && !quiet && run.zone == 1 else { return 0 }
+        guard !quiet && (run.level == .tempest || (run.level == .coast && run.zone == 1)) else { return 0 }
         let t = time.truncatingRemainder(dividingBy: 8.6)
         return 0.15 * (max(0, 1-abs(t-1.55)*16) + max(0, 1-abs(t-1.8)*8))
     }
     var frame: OceanFrame {
         let turn = run.forks.first { $0.exit+5 > run.distance && $0.entrance-run.distance < 100 }
         let swell = run.wakes.first { $0.end+5 > run.distance && $0.start-run.distance < 85 }
+        let next = run.zone == 2 ? bay : bay + 1
+        let anchors: [Float] = [0.54,0.58,0.43,0.60,0.51,0.54]
         return OceanFrame(zone:bay,
             optics:SIMD4(Float(w),Float(h),Float(horizon),Float(tail)),
             movement:SIMD4(Float(run.distance),Float(cameraX),Float(zoom),Float(time.truncatingRemainder(dividingBy:4096))),
             viewport:SIMD4(Float(bay),Float(transition),quiet ? 0.4 : 1,Float(flash)),
             fork:turn.map { SIMD4(Float($0.entrance),Float($0.exit),Float($0.safeX),Float($0.goldX)) } ?? .zero,
-            wake:swell.map { SIMD4(Float($0.first),Float($0.from),Float($0.to),Float(Wake.halfWidth)) } ?? .zero)
+            wake:swell.map { SIMD4(Float($0.first),Float($0.from),Float($0.to),Float(run.wakeWidth)) } ?? .zero,
+            landscape:SIMD4(Float(Artwork.waterlines[bay]),Float(Artwork.waterlines[next]),
+                            Float(Artwork.suns[bay]),Float(Artwork.suns[next])),
+            lanes:SIMD4(Float(run.currentRadius),Float(Fork.radius),
+                        bay < 6 ? anchors[bay] : 0.5,next < 6 ? anchors[next] : 0.5))
     }
     func coast(_ c: CGContext) {
         c.interpolationQuality = .high
@@ -187,8 +247,8 @@ struct Camera {
     }
 
     private func backdrop(_ c: CGContext, _ zone: Int) {
-        let plate = art.bays[zone]
-        let waterline = [0.562,0.535,0.517,0.514,0.497,0.486][zone]
+        let plate = art.bay(zone)
+        let waterline = Artwork.waterlines[zone]
         let approach = max(0,run.distance-Double(zone % 3)*500)/500
         let f = title ? 1.036 : 1.055 / (1 - approach*0.315)
         let width = max(w,h*(title ? 1.83 : 1.66))*f
@@ -252,13 +312,15 @@ struct Camera {
                     rock(c, m.size, m.kind == .reef, m.x < 0)
                 case .amber: amber(c, i)
                 case .coin: coin(c, m)
-                case .current: current(c)
+                case .current:
+                    c.scaleBy(x:run.currentRadius / 2.25,y:1)
+                    current(c)
                 }
                 c.restoreGState()
             }
             if let wave = animal { giant(c,wave) }
         }
-        if polar && !quiet { snowfall(c) }
+        if !quiet { weather(c) }
         surfer(c)
         if !title, run.impact > 0 {
             c.color(0.96,0.24,0.09,run.impact*0.26)
@@ -292,7 +354,23 @@ struct Camera {
             c.saveGState()
             c.translateBy(x:origin.x, y:origin.y)
             c.scaleBy(x:scale * (sin(n*1.86) < 0 ? -1 : 1), y:scale)
-            let image = polar ? (coast == 2 ? art.moonlit[type] : art.bergs[type]) : art.stacks[type]
+            // Space tall landmarks out between low skerries, with different
+            // rhythms on either bank so the two sides never form a mirror.
+            let image: CGImage
+            if polar {
+                image = coast == 2 ? art.moonlit[type] : art.bergs[type]
+            } else if let landmark = art.islands[run.level] {
+                if i % 5 == 1 || i % 5 == 4 {
+                    image = landmark
+                } else if run.level == .ruins || (run.level == .comet && coast != 1) {
+                    image = art.stacks[type]
+                } else {
+                    image = art.islands[.tempest]!
+                    c.scaleBy(x:1,y:0.35+0.23*abs(sin(n)))
+                }
+            } else {
+                image = art.stacks[type]
+            }
             c.setAlpha(0.27*mist)
             c.color(0.01,0.055,0.058,0.8)
             c.oval(0,0.16,width*0.56,width*0.041)
@@ -327,15 +405,29 @@ struct Camera {
         // so it reads differently from the flat turquoise currents.
         c.color(0.04,0.19,0.32,0.66)
         c.oval(0,0.05,radius*1.09,0.34)
-        let slab = art.bergs[0]
-        for i in -2...2 {
-            let x = Double(i)*radius*0.40
-            let height = 0.96 + 0.14*cos(Double(i)*1.35)
-            c.saveGState()
-            c.translateBy(x:x,y:0.04)
-            if !i.isMultiple(of:2) { c.scaleBy(x:-1,y:1) }
-            c.place(slab,-radius*0.24,-height,radius*0.48,height)
-            c.restoreGState()
+        if let barrier = art.barriers[run.level] {
+            let wave = run.level == .tempest
+            let height = wave ? 1.26 + 0.11*cos(time*6) : 1.07
+            c.place(barrier,-radius*1.04,0.04-height,radius*2.08,height)
+            for i in 0..<60 {
+                let k = Double(i)
+                let x = (k/30-1)*radius
+                let spray = sin(k*35.4+time*4.3)
+                c.color(0.80,0.95,0.99,0.4+0.26*spray)
+                c.oval(x,0.02+0.025*spray,0.24+0.13*cos(k*6.5),0.03+0.02*spray)
+                if wave { c.oval(x, -height*(1-0.6*abs(x/radius))+spray*0.12,0.1,0.048) }
+            }
+        } else {
+            let slab = art.bergs[0]
+            for i in -2...2 {
+                let x = Double(i)*radius*0.40
+                let height = 0.96 + 0.14*cos(Double(i)*1.35)
+                c.saveGState()
+                c.translateBy(x:x,y:0.04)
+                if !i.isMultiple(of:2) { c.scaleBy(x:-1,y:1) }
+                c.place(slab,-radius*0.24,-height,radius*0.48,height)
+                c.restoreGState()
+            }
         }
         c.setLineJoin(.round)
         for i in -2...2 {
@@ -352,6 +444,65 @@ struct Camera {
                 c.setLineWidth(0.115)
                 c.addLines(between:points)
                 c.strokePath()
+            }
+        }
+    }
+
+    private func weather(_ c: CGContext) {
+        if polar { snowfall(c); return }
+        let level = run.level
+        if level == .comet && run.zone < 2 {
+            c.saveGState()
+            c.setLineCap(.round)
+            for i in 0..<5 {
+                let k = Double(i)
+                let phase = time*(0.53+0.07*k)+k*0.711
+                let t = (phase-floor(phase))*2.3
+                guard t < 1 else { continue }
+                let side = i.isMultiple(of:2) ? 1.0 : -1.0
+                let x = w*(0.5 + side*(0.59-0.45*t+0.09*sin(k*4)))
+                let y = horizon*(t-0.14)
+                for j in 0..<12 {
+                    let a = Double(j)
+                    let alpha = sin(t * .pi) * (1-a/12)
+                    let dx = side*h*0.012
+                    c.setStrokeColor(red:1,green:0.88-a*0.05,blue:0.44,alpha:alpha)
+                    c.setLineWidth(h*(0.006-0.0004*a))
+                    c.move(to:CGPoint(x:x+dx*a,y:y-0.006*h*a))
+                    c.addLine(to:CGPoint(x:x+dx*(a+1),y:y-0.006*h*(a+1)))
+                    c.strokePath()
+                }
+            }
+            c.restoreGState()
+        }
+        let rain = level == .tempest
+        let sparks = level == .caldera || (level == .comet && run.zone == 1)
+        let motes = level == .geode || (level == .mangrove && run.zone == 2)
+        guard rain || sparks || motes else { return }
+        for i in 0..<(rain ? 230 : 90) {
+            let k = Double(i)
+            let travel = k*21.731 - run.distance - time*1.34
+            let z = travel - floor(travel/55)*55
+            let base = project(31*sin(k*73.54)+1.2*cos(k+time),z)
+            let scale = zoom/(9.6+z)
+            let phase = k*7.17 + time*(rain ? -18 : 0.93+0.63*sin(k))
+            let y = base.y - (phase - floor(phase/19)*19)*scale
+            guard base.x > 0, base.x < w, y > 0, y < h else { continue }
+            let alpha = min(1,z/4)*min(1,(55-z)/8)
+            if rain {
+                c.setStrokeColor(red:0.8,green:0.87,blue:1,alpha:alpha*0.27)
+                c.setLineWidth(max(0.55,scale*0.017))
+                c.move(to:CGPoint(x:base.x+scale*0.23,y:y-scale*0.83))
+                c.addLine(to:CGPoint(x:base.x,y:y))
+                c.strokePath()
+            } else {
+                let r = max(0.7,0.052*scale)
+                let glow = alpha*(0.53+0.46*sin(k+time*3))
+                let cool = level == .geode
+                c.color(cool ? 0.39 : 1,sparks ? 0.38 : 0.97,cool ? 1 : 0.11,glow*0.21)
+                c.oval(base.x,y,r*2.6,r*2.6)
+                c.color(1,sparks ? 0.67 : 1,cool ? 1 : 0.38,glow)
+                c.oval(base.x,y,r,r*(sparks ? 1.6 : 1))
             }
         }
     }
@@ -377,6 +528,15 @@ struct Camera {
         }
     }
 
+    private var skerry: CGImage {
+        if polar { return art.bergs[0] }
+        switch run.level {
+        case .caldera, .comet, .canyon, .geode, .tempest:
+            return art.islands[.tempest]!
+        default: return art.reef
+        }
+    }
+
     private func rock(_ c: CGContext, _ r: Double, _ danger: Bool, _ reverse: Bool) {
         if reverse { c.scaleBy(x:-1,y:1) }
         c.color(0.015,0.09,0.09,0.38)
@@ -384,9 +544,9 @@ struct Camera {
         c.saveGState()
         c.scaleBy(x:1,y:-0.45)
         c.setAlpha(0.26)
-        c.place(polar ? art.bergs[0] : art.reef,-r,-r,2*r,r)
+        c.place(skerry,-r,-r,2*r,r)
         c.restoreGState()
-        c.place(polar ? art.bergs[0] : art.reef,-r,-r*0.96,2*r,r)
+        c.place(skerry,-r,-r*0.96,2*r,r)
         for n in 0..<46 {
             let u = Double(n)/46
             let surf = sin(u*78 + time*3.8)
@@ -552,6 +712,59 @@ struct Camera {
         }
     }
 
+    // Coordinates are in the rider texture's 450-unit design space.
+    // Reflections use the same rail, nose and tail inlays as the rider.
+    private func board(_ c: CGContext, _ size: Double) {
+        c.place(art.rider,-size*0.5,-size,size,size)
+        guard boardTier > 0 else { return }
+        let shades: [(Double,Double,Double)] = [(0.14,0.96,0.74),(1,0.51,0.24),(0.19,0.68,1),(1,0.79,0.19)]
+        let (r,g,b) = shades[boardTier-1]
+        c.saveGState()
+        c.scaleBy(x:size/450,y:size/450)
+        c.translateBy(x:-225,y:-450)
+        c.setLineCap(.round)
+        c.setLineJoin(.round)
+        for underlay in [true,false] {
+            if underlay {
+                c.setLineWidth(16)
+                c.setStrokeColor(red:0.09,green:0.05,blue:0.025,alpha:0.88)
+            } else {
+                c.setLineWidth(9)
+                c.setStrokeColor(red:r,green:g,blue:b,alpha:0.98)
+            }
+            c.move(to:CGPoint(x:161,y:359))
+            c.addQuadCurve(to:CGPoint(x:177,y:433),control:CGPoint(x:141,y:404))
+            c.addQuadCurve(to:CGPoint(x:269,y:433),control:CGPoint(x:225,y:452))
+            c.addCurve(to:CGPoint(x:278,y:278),control1:CGPoint(x:314,y:406),control2:CGPoint(x:316,y:329))
+            c.strokePath()
+        }
+        c.color(r,g,b,1)
+        c.oval(225,403,9,8)
+        for index in 0..<boardTier {
+            let u = Double(index)
+            let x = 246 - 3*u, y = 303 + 14*u
+            c.polygon([CGPoint(x:x-14,y:y+5),CGPoint(x:x,y:y-4),CGPoint(x:x+14,y:y+5),
+                       CGPoint(x:x,y:y+2)])
+        }
+        if boardTier >= 2 {
+            for side in [-1.0,1.0] {
+                c.polygon([CGPoint(x:225+side*14,y:405),CGPoint(x:225+side*55,y:382),
+                           CGPoint(x:225+side*39,y:414),CGPoint(x:225+side*39,y:397)])
+            }
+        }
+        if boardTier >= 3 {
+            c.color(1,0.97,0.78,0.97)
+            c.polygon([CGPoint(x:225,y:382),CGPoint(x:230,y:404),CGPoint(x:225,y:429),CGPoint(x:220,y:404)])
+        }
+        if boardTier == 4 {
+            for i in 0..<7 {
+                let x = 225 + 12*Double(i-3)
+                c.oval(x,438-abs(x-225)*0.09,3,3)
+            }
+        }
+        c.restoreGState()
+    }
+
     private func surfer(_ c: CGContext) {
         let takeoff = title ? 1 : max(0,1-run.time*1.7)
         let size = h*(0.245 + takeoff*0.202 + 0.028*tension)
@@ -566,7 +779,7 @@ struct Camera {
             c.translateBy(x:sx,y:base)
             c.scaleBy(x:1,y:-0.55)
             c.setAlpha(0.25)
-            c.place(art.rider,-size*0.5,-size,size,size)
+            board(c,size)
             c.restoreGState()
         }
         if tension > 0 {
@@ -589,7 +802,7 @@ struct Camera {
         c.saveGState()
         c.translateBy(x:sx,y:sy)
         c.rotate(by:lean)
-        c.place(art.rider,-size*0.5,-size,size,size)
+        board(c,size)
         c.restoreGState()
         if !quiet && run.coinFlash > 0.48 {
             let progress = (1-run.coinFlash)/0.52

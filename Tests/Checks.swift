@@ -29,12 +29,13 @@ struct Checks {
     static func savedProgress(_ defaults: UserDefaults) {
         var b = Journal()
         precondition(!b.buy(.board))
-        b.bank = 1200
+        precondition(Gear.allCases.count == 18)
+        b.bank = 4000
         for rig in Gear.allCases {
             for _ in 1...4 { precondition(b.buy(rig)) }
             precondition(!b.buy(rig))
         }
-        precondition(b.bank == 1200 - 6*(12+30+55+85))
+        precondition(b.bank == 4000 - 18*(12+30+55+85))
         b.save(defaults)
         precondition(Journal.load(defaults) == b)
         b.rig = []
@@ -50,7 +51,7 @@ struct Checks {
         let full = cross(1,b,following:false)
         let skilled = cross(1,b,following:true)
         var pro = b
-        pro.rig = [4,4,4,0,0,0]
+        pro.rig[0...2] = [4,4,4]
         let equipped = cross(1,pro,following:false)
         let equippedSkilled = cross(1,pro,following:true)
         precondition(low.distance < full.distance && full.distance < equipped.distance)
@@ -180,6 +181,7 @@ struct Checks {
         defer { isolated.removePersistentDomain(forName:suite) }
         physics()
         savedProgress(isolated)
+        boardChecks()
         controls(isolated)
         isolated.removePersistentDomain(forName:suite)
         keyboard(isolated)
@@ -190,6 +192,15 @@ struct Checks {
         isolated.removePersistentDomain(forName:suite)
         surf(isolated)
         isolated.removePersistentDomain(forName:suite)
+        let six = #"{"bank":369,"best":1422,"iceBest":1104,"lastLevel":2,"passages":7,"rig":[1,2,3,4,2,1],"music":false,"effects":true,"haptics":false}"#
+        isolated.set(Data(six.utf8),forKey:"tidefall.v1")
+        var expanded = Journal.load(isolated)
+        precondition(expanded.rig == [1,2,3,4,2,1] + Array(repeating:0,count:12))
+        precondition(expanded.best == 1422 && expanded.iceBest == 1104 && expanded.passages == 7 && expanded.lastLevel == .ice)
+        precondition(!expanded.music && expanded.effects && !expanded.haptics && expanded.bank == 369)
+        precondition(expanded.buy(.crest))
+        expanded.save(isolated)
+        precondition(Journal.load(isolated) == expanded)
         let oldIce = #"{"bank":150,"best":1500,"iceBest":874,"lastLevel":2,"passages":5,"rig":[4,3,2],"music":true,"effects":false,"haptics":false}"#
         isolated.set(Data(oldIce.utf8), forKey:"tidefall.v1")
         let migrated = Session(store:isolated,audible:false)
@@ -198,7 +209,7 @@ struct Checks {
         migrated.show(.outfitter)
         migrated.buy(.guardRails)
         let saved = Journal.load(isolated)
-        precondition(saved.bank == 138 && saved.rig == [4,3,2,0,0,1] && !saved.effects && !saved.haptics)
+        precondition(saved.bank == 138 && saved.rig == [4,3,2,0,0,1] + Array(repeating:0,count:12) && !saved.effects && !saved.haptics)
         let legacy = #"{"bank":215,"best":912,"passages":0,"rig":[1,2,0],"music":false,"effects":true,"haptics":false}"#
         isolated.set(Data(legacy.utf8), forKey:"tidefall.v1")
         let upgraded = Session(store:isolated,audible:false)
@@ -206,7 +217,7 @@ struct Checks {
         upgraded.select(.ice)
         let fresh = Session(store:isolated,audible:false)
         precondition(fresh.best(for:.ice) == 0 && fresh.best(for:.coast) == 912)
-        precondition(fresh.book.bank == 215 && fresh.book.rig == [1,2,0,0,0,0] && !fresh.book.music && !fresh.book.haptics)
+        precondition(fresh.book.bank == 215 && fresh.book.rig == [1,2,0] + Array(repeating:0,count:15) && !fresh.book.music && !fresh.book.haptics)
         print("PASS preserving original journal and preferences through a level change")
         acousticCheck()
     }

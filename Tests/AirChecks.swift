@@ -1,12 +1,21 @@
 import Foundation
 
 extension Checks {
+    static func expectedTrails(_ level: Level) -> Int {
+        // Odd turns always have a trail. A barrier on an even turn adds one.
+        12 + level.world.barriers.filter { $0.isMultiple(of:2) }.count
+    }
     @MainActor static func air(_ defaults: UserDefaults) {
         precondition(Voyage.coinValue == 2)
         for level in Level.allCases {
             let route = Voyage(level:level).marks
             let coins = route.filter { $0.kind == .coin }
-            precondition(coins.count == (level == .ice ? 75 : 60))
+            precondition(route.filter { $0.kind == .shelf }.count == (level == .coast ? 0 : level.rawValue + 1))
+            if level.rawValue > 2 {
+                let previous = Level(rawValue:level.rawValue-1)!
+                precondition(level.waterDrag > previous.waterDrag && level.currentRadius < previous.currentRadius)
+            }
+            precondition(coins.count == 5 * expectedTrails(level))
             precondition(Set(coins.map { Int($0.z / 500) }) == [0,1,2])
             let first = coins.prefix(5)
             precondition(first.map(\.z) == [64,68,72,76,80] && first.allSatisfy { $0.x == 0 })
@@ -159,17 +168,17 @@ extension Checks {
             let after = game.ride
             if after.airCoins != before {
                 precondition(after.airCoins == before+1)
-                precondition(after.lastCoins == (before % 5)+1)
+                precondition(after.lastCoins == (before % 5)+1, "\(level) \(rank) at \(after.distance), count \(after.airCoins)")
                 precondition(after.coinFlash > 0)
                 if after.trailOverShelf {
-                    precondition(level == .ice && after.lastCoins >= 3)
+                    precondition(level.barrierCount > 0 && after.lastCoins >= 3)
                 }
             }
         }
         let ride = game.ride
-        precondition(game.screen == .logbook && ride.arrived && ride.longest == 25 && ride.reefs == 0)
-        precondition(jumps == (level == .ice ? 15 : 12) && ride.airCoins == 5*jumps)
-        precondition(game.book.bank == bank + ride.haul && ride.coinAmber == 10*jumps)
+        precondition(game.screen == .logbook && ride.arrived && ride.longest == 25 && ride.reefs == 0, "\(level) \(rank) at \(ride.distance), chain \(ride.longest), impacts \(ride.reefs)")
+        precondition(jumps == expectedTrails(level) && ride.airCoins == 5*jumps)
+        precondition(game.book.bank == bank + ride.haul && ride.coinAmber == (10+rank)*jumps)
         print("PASS", level.title, "gear rank", rank, "collected", ride.airCoins, "coins on cue, chain", ride.longest)
     }
 }

@@ -3,29 +3,77 @@ import Foundation
 enum Screen { case harbor, drawing, riding, paused, outfitter, logbook, guide, settings }
 enum Signal: Equatable { case spring, leap, settle, amber, current, rock, landfall, purchase, perfect, shortcut, breach }
 enum Gear: Int, CaseIterable {
+    // The first six positions must keep their original save indices.
     case sling, board, fin, springs, magnet, guardRails
+    case keel, trimmer, grip, foil, wax, booster
+    case etching, braces, rudder, collector, charm, crest
 
-    // Shop columns and saved ranks both follow this order.
-    var name: String { ["Sling", "Hull", "Fin", "Springs", "Magnet", "Guard rails"][rawValue] }
-    var symbol: String {
-        ["arrow.up.right", "water.waves", "wind", "arrow.up.to.line", "scope", "shield.lefthalf.filled"][rawValue]
-    }
-    var detail: String {
+    private var spec: (String,String,String) {
         switch self {
-        case .sling: return "+2 m/s at launch"
-        case .board: return "−7.5% drag"
-        case .fin: return "Tighter turns"
-        case .springs: return "+10% jump height"
-        case .magnet: return "+0.5 m pickup range"
-        case .guardRails: return "−15% impact loss"
+        case .sling: return ("Sling","arrow.up.right","+2 m/s at launch")
+        case .board: return ("Hull","water.waves","−7.5% water drag")
+        case .fin: return ("Fin","wind","Sharper turns")
+        case .springs: return ("Springs","arrow.up.to.line","Jump 10% higher")
+        case .magnet: return ("Magnet","scope","+0.5 m pickup range")
+        case .guardRails: return ("Guard rails","shield.lefthalf.filled","−15% impact loss")
+        case .keel: return ("Keel","arrow.triangle.turn.up.right.diamond","−20% turn drag")
+        case .trimmer: return ("Trim tabs","arrow.left.and.right","+0.3 m current reach")
+        case .grip: return ("Deck grip","target","+0.25 m landing aim")
+        case .foil: return ("Hydrofoil","water.waves.and.arrow.up","+0.35 m wake reach")
+        case .wax: return ("Surf wax","drop.fill","−20% jump cost")
+        case .booster: return ("Jet fins","forward.fill","+0.5 m/s on currents")
+        case .etching: return ("Trail inlay","circle.inset.filled","+1 per full coin trail")
+        case .braces: return ("Cross braces","chevron.up.2","+1 per barrier cleared")
+        case .rudder: return ("Gold rudder","arrow.triangle.branch","+2 per shortcut")
+        case .collector: return ("Wake scoop","wind","+1 per 12 m of wake")
+        case .charm: return ("Sun charm","sun.max.fill","+2 per perfect landing")
+        case .crest: return ("Prow crest","flag.checkered","+5 per finish")
         }
     }
+    var name: String { spec.0 }
+    var symbol: String { spec.1 }
+    var detail: String { spec.2 }
 }
 struct Journal: Codable, Equatable {
     var bank = 0, best = 0, passages = 0
     // Optional fields keep saves made before the Ice Passage readable.
     var iceBest: Int?
     var lastLevel: Level?
+    private var records: [Int:Int]?
+    func best(for level: Level) -> Int {
+        switch level {
+        case .coast: return best
+        case .ice: return iceBest ?? 0
+        default: return records?[level.rawValue] ?? 0
+        }
+    }
+    mutating func record(_ metres: Int, for level: Level) {
+        guard metres > best(for:level) else { return }
+        switch level {
+        case .coast: best = metres
+        case .ice: iceBest = metres
+        default:
+            if records == nil { records = [:] }
+            records?[level.rawValue] = metres
+        }
+    }
+    private static let finishes = [(0,"Driftwood"),(1,"Jade"),(8,"Copper"),(20,"Sapphire"),(40,"Sunfire")]
+    var totalRanks: Int { rig.reduce(0,+) }
+    var boardTier: Int {
+        let ranks = totalRanks
+        return Self.finishes.lastIndex { ranks >= $0.0 } ?? 0
+    }
+    var boardName: String { Self.finishes[boardTier].1 }
+    var boardProgress: String {
+        let next = boardTier+1
+        guard next < Self.finishes.count else { return "\(totalRanks)/\(Gear.allCases.count*4) ranks" }
+        let (threshold,finish) = Self.finishes[next]
+        return "\(totalRanks)/\(threshold) ranks to \(finish)"
+    }
+    var trailBonus: Int { rank(.etching) }
+    var shelfReward: Int { Voyage.shelfBonus + rank(.braces) }
+    var shortcutReward: Int { Voyage.shortcutBonus + 2*rank(.rudder) }
+    var wakeReward: Int { Voyage.wakeBonus + rank(.collector) }
     var rig = Array(repeating: 0, count: Gear.allCases.count)
     var music = true, effects = true, haptics = true
 
@@ -34,10 +82,13 @@ struct Journal: Codable, Equatable {
               var book = try? JSONDecoder().decode(Journal.self, from: data),
               (0...99999999).contains(book.bank), (0...Int(Voyage.goal)).contains(book.best),
               (0...Int(Voyage.goal)).contains(book.iceBest ?? 0),
-              (0...99999999).contains(book.passages), [3, Gear.allCases.count].contains(book.rig.count),
+              (0...99999999).contains(book.passages), [3, 6, Gear.allCases.count].contains(book.rig.count),
               book.rig.allSatisfy({ (0...4).contains($0) }) else { return Self() }
-        // Launch-era saves contain only the sling, hull and fin ranks.
-        if book.rig.count == 3 { book.rig += [0, 0, 0] }
+        // Expand either legacy layout without dropping ranks, records or preferences.
+        book.rig += Array(repeating:0,count:Gear.allCases.count-book.rig.count)
+        book.records = book.records?.filter { key, value in
+            (3...Level.allCases.count).contains(key) && (0...Int(Voyage.goal)).contains(value)
+        }
         return book
     }
     func save(_ store: UserDefaults) {
@@ -54,15 +105,6 @@ struct Journal: Codable, Equatable {
         bank -= price
         rig[item.rawValue] += 1
         return true
-    }
-}
-
-enum Level: Int, CaseIterable, Codable {
-    case coast = 1, ice = 2
-
-    var title: String { self == .coast ? "The Lost Coast" : "The Ice Passage" }
-    var shores: [String] {
-        self == .coast ? Voyage.shores : ["Mammoth Fjord", "Crystal Vault", "Aurora Sound"]
     }
 }
 
@@ -92,14 +134,14 @@ struct Voyage {
     static let width = 7.5
     // The first jump is straight. Later trails take a line between currents.
     // Every coin has its own crossing plane in both physics and rendering.
-    private static func trail(_ list: inout [Mark], center: Double, x: Double, slope: Double) {
+    static func trail(_ list: inout [Mark], center: Double, x: Double, slope: Double) {
         for i in coinHeights.indices {
             let dz = Double(i - coinHeights.count/2) * coinSpacing
             list.append(Mark(.coin, x + slope*dz, center + dz, coinIndex:i))
         }
     }
 
-    private static func placeCoins(in list: inout [Mark], turn: Int, from: Double, to: Double) {
+    static func placeCoins(in list: inout [Mark], turn: Int, from: Double, to: Double) {
         guard !turn.isMultiple(of:2) else { return }
         let slope = turn == 1 ? 0 : (to - from)/60
         let center = turn == 1 ? 72.0 : Double(turn*60 + 17)
@@ -120,7 +162,7 @@ struct Voyage {
             }
             list.append(Mark(.current, lane, z + 50))
             let side = i % 2 == 0 ? 1.0 : -1.0
-            if let fork = Fork.coast.first(where: { $0.exit == z+50 }) {
+            if let fork = Level.coast.forks.first(where: { $0.exit == z+50 }) {
                 list.append(Mark(.reef, fork.goldX, fork.rockZ, Fork.radius-0.36))
             } else if i > 0 {
                 let blocked = lane == 0 ? side*4 : (abs(lane) >= 3 ? 0 : (lane < 0 ? 4.0 : -4.0))
@@ -137,7 +179,7 @@ struct Voyage {
     }()
 
     static let shelfBonus = 5
-    private static let iceCourse: [Mark] = {
+    static let iceCourse: [Mark] = {
         // The repeated lanes at 4, 12 and 20 give each shelf a straight approach
         // and a full 30 metres to land before the next current.
         let lanes = Level.iceLanes
@@ -158,7 +200,7 @@ struct Voyage {
                     let u = Double(k)/3
                     list.append(Mark(.amber, from+(lane-from)*u, z+4+34*u))
                 }
-                if let fork = Fork.ice.first(where: { $0.exit == z+50 }) {
+                if let fork = Level.ice.forks.first(where: { $0.exit == z+50 }) {
                     list.append(Mark(.reef, fork.goldX, fork.rockZ, Fork.radius-0.36))
                 } else {
                     // Alternating floes frame the safe line and tighten toward the finish.
@@ -179,7 +221,7 @@ struct Voyage {
     }()
 
     var level: Level = .coast
-    var marks: [Mark] { level == .ice ? Self.iceCourse : Self.course }
+    var marks: [Mark] { Self.expeditions[level.rawValue-1] }
     var distance = 0.0, speed = 0.0, x = 0.0, target = 0.0, lateral = 0.0
     var altitude = 0.0, vertical = 0.0, time = 0.0
     var clearance = 0.0
@@ -193,7 +235,20 @@ struct Voyage {
     private(set) var lastTrail: Double?
     private(set) var lastShelf: Double?
     var trailOverShelf: Bool { lastTrail != nil && lastShelf == lastTrail }
-    var coinAmber: Int { airCoins * Self.coinValue }
+    private(set) var completeTrails = 0
+    private(set) var rig = Journal()
+    var shelfReward: Int { rig.shelfReward }
+    var wakeReward: Int { rig.wakeReward }
+    var shortcutReward: Int { rig.shortcutReward }
+    var lastTrailAmber: Int { lastCoins * Self.coinValue + (lastCoins == Self.coinHeights.count ? rig.trailBonus : 0) }
+    var coinAmber: Int { airCoins * Self.coinValue + completeTrails * rig.trailBonus }
+    var currentRadius: Double { level.currentRadius + Double(rig.rank(.trimmer))*0.3 }
+    var wakeWidth: Double { Wake.halfWidth + Double(rig.rank(.foil))*0.35 }
+    // Keep all four grip steps useful even when a course has narrow
+    // currents. The perfect landing target must always fit on the pad.
+    var aimWidth: Double {
+        min(Self.landingWidth,level.currentRadius - 1) + 0.25*Double(rig.rank(.grip))
+    }
     private(set) var jumping = false
     var shelvesCleared = 0
     var clearedShelf = false
@@ -245,7 +300,7 @@ struct Voyage {
     var shelfAhead: Bool { jumpTarget == .shelf }
     // Give the rider time to line up before the shorter, speed-dependent jump cue.
     var shelfWarning: Int? {
-        guard level == .ice, !finished, altitude == 0, vertical == 0, speed > 4.6 else { return nil }
+        guard level.barrierCount > 0, !finished, altitude == 0, vertical == 0, speed > 4.6 else { return nil }
         for mark in marks[passed...] {
             let ahead = mark.z - distance
             if ahead > min(60, 2.1 * speed) { break }
@@ -269,7 +324,7 @@ struct Voyage {
         return nil
     }
     var arrived: Bool { distance >= Self.goal }
-    var haul: Int { earned + Int(distance / 45) + (arrived ? 25 : 0) }
+    var haul: Int { earned + Int(distance / 45) + (arrived ? 25 + 5*rig.rank(.crest) : 0) }
     var speedKPH: Int { Int((forwardSpeed * 3.6).rounded()) }
     static func tension(_ seconds: Double) -> Double {
         let t = seconds.truncatingRemainder(dividingBy: 2.4)
@@ -277,6 +332,7 @@ struct Voyage {
     }
     mutating func launch(_ power: Double, gear: Journal) {
         self = Voyage(level: level)
+        rig = gear
         speed = 16 + min(1, max(0, power))*13 + Double(gear.rank(.sling))*2
         vertical = 3.1 + power*2.2
         boost = 0.36
@@ -288,7 +344,7 @@ struct Voyage {
         guard !finished, altitude == 0, vertical == 0, speed > 4 else { return false }
         jumping = true
         vertical = 6.8
-        speed -= 0.65
+        speed -= 0.65 * (1 - 0.2*Double(rig.rank(.wax)))
         return true
     }
     mutating func step(_ dt: Double, gear: Journal) -> [Signal] {
@@ -325,8 +381,8 @@ struct Voyage {
             }
         }
         // Resistive drag, a small cost for pushing water aside, and reduced drag in flight.
-        let drag = (0.66 + speed*speed*0.00135) * (1 - Double(gear.rank(.board))*0.075)
-        let loss = altitude > 0 ? drag*0.58 : drag + abs(lateral)*0.028
+        let drag = (0.66 + speed*speed*0.00135) * (1 - Double(gear.rank(.board))*0.075) * level.waterDrag
+        let loss = altitude > 0 ? drag*0.58 : drag + abs(lateral)*0.028*(1 - 0.20*Double(gear.rank(.keel)))
         let wake = ridingWake ? activeWake : nil
         speed = min(38, max(0, speed + dt*((wake == nil ? 0 : 4.2)-loss)))
         let previous = distance
@@ -362,6 +418,10 @@ struct Voyage {
                 airCoins += 1
                 lastCoins += 1
                 earned += Self.coinValue
+                if lastCoins == Self.coinHeights.count {
+                    completeTrails += 1
+                    earned += rig.trailBonus
+                }
                 coinFlash = 1.0
                 glint = 0.28
                 cues.append(.amber)
@@ -372,15 +432,15 @@ struct Voyage {
             case .current:
                 let shortcut = onShortcut && forks.contains { $0.exit == m.z && abs(x-$0.goldX) < Fork.radius }
                 onShortcut = false
-                if shortcut || (error < 2.25 && altitude < 0.85) {
+                if shortcut || (error <= currentRadius && altitude < 0.85) {
                     chain += 1
                     longest = max(chain, longest)
                     boost = 0.8
-                    speed = min(38, speed + 3.5 + min(1.8, Double(chain)*0.35))
+                    speed = min(38, speed + 3.5 + 0.5*Double(rig.rank(.booster)) + min(1.8, Double(chain)*0.35))
                     earned += min(chain, 4)
                     if shortcut {
                         shortcuts += 1
-                        earned += Self.shortcutBonus
+                        earned += shortcutReward
                         shortcutFlash = 1.3
                         cues.append(.shortcut)
                     } else { cues.append(.current) }
@@ -396,7 +456,7 @@ struct Voyage {
                     if clearedShelf {
                         lastShelf = m.z
                         shelvesCleared += 1
-                        earned += Self.shelfBonus
+                        earned += shelfReward
                         glint = 0.28
                         cues.append(.amber)
                     }

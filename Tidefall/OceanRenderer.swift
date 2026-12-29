@@ -5,13 +5,18 @@ import MetalKit
 final class OceanRenderer {
     private let queue: MTLCommandQueue
     private let pipeline: MTLRenderPipelineState
-    private let bays: [MTLTexture]
+    private let loadBay: (Int) -> CGImage
+    private let loader: MTKTextureLoader
+    private var bays = [Int:MTLTexture]()
+    private let lock = NSLock()
     fileprivate var device: MTLDevice { queue.device }
 
-    init?(bays images: [CGImage]) {
-        guard !images.isEmpty, let gpu = MTLCreateSystemDefaultDevice(),
+    init?(loadBay: @escaping (Int) -> CGImage) {
+        guard let gpu = MTLCreateSystemDefaultDevice(),
               let queue = gpu.makeCommandQueue() else { return nil }
         self.queue = queue
+        self.loadBay = loadBay
+        loader = MTKTextureLoader(device:gpu)
         do {
             #if os(macOS)
             // The command-line preview does not require the Xcode Metal toolchain.
@@ -27,16 +32,24 @@ final class OceanRenderer {
             descriptor.fragmentFunction = library.makeFunction(name: "tidalWater")
             descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
             pipeline = try gpu.makeRenderPipelineState(descriptor: descriptor)
-            let loader = MTKTextureLoader(device: gpu)
-            bays = try images.map { image in
-                try loader.newTexture(cgImage: image, options: [
-                    .SRGB: false, .origin: MTKTextureLoader.Origin.topLeft.rawValue, .generateMipmaps: true
-                ])
-            }
         } catch {
             print("Unable to initialize the ocean renderer: \(error)")
             return nil
         }
+    }
+
+    // Keep at most one crossing resident. The GPU retains any textures
+    // used by command buffers that were already submitted.
+    private func texture(_ zone: Int) -> MTLTexture? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let bay = bays[zone] { return bay }
+        bays = bays.filter { $0.key / 3 == zone / 3 }
+        let bay = try? loader.newTexture(cgImage:loadBay(zone), options:[
+            .SRGB: false, .origin: MTKTextureLoader.Origin.topLeft.rawValue, .generateMipmaps: true
+        ])
+        bays[zone] = bay
+        return bay
     }
 
     fileprivate func encode(_ frame: OceanFrame, into texture: MTLTexture) -> MTLCommandBuffer? {
@@ -44,12 +57,14 @@ final class OceanRenderer {
         pass.colorAttachments[0].texture = texture
         pass.colorAttachments[0].loadAction = .dontCare
         pass.colorAttachments[0].storeAction = .store
-        guard bays.indices.contains(frame.zone), let command = queue.makeCommandBuffer(),
+        let next = frame.zone % 3 == 2 ? frame.zone : frame.zone + 1
+        guard let currentBay = self.texture(frame.zone), let nextBay = self.texture(next),
+              let command = queue.makeCommandBuffer(),
               let encoder = command.makeRenderCommandEncoder(descriptor: pass) else { return nil }
         encoder.setRenderPipelineState(pipeline)
-        encoder.setFragmentTexture(bays[frame.zone], index: 0)
-        encoder.setFragmentTexture(bays[min(frame.zone + 1, bays.count - 1)], index: 1)
-        withUnsafeBytes(of: (frame.optics, frame.movement, frame.viewport, frame.fork, frame.wake)) { bytes in
+        encoder.setFragmentTexture(currentBay, index: 0)
+        encoder.setFragmentTexture(nextBay, index: 1)
+        withUnsafeBytes(of: (frame.optics, frame.movement, frame.viewport, frame.fork, frame.wake, frame.landscape, frame.lanes)) { bytes in
             encoder.setFragmentBytes(bytes.baseAddress!, length: bytes.count, index: 0)
         }
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)

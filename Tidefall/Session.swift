@@ -90,8 +90,7 @@ final class Session: ObservableObject {
         }
         guard !held.contains(key) else { return true }
         switch (screen, key) {
-        case (.harbor, .one): select(.coast)
-        case (.harbor, .two): select(.ice)
+        case (.harbor, .left), (.harbor, .right): cycleLevel(key == .left ? -1 : 1)
         case (.harbor, .space): beginDraw(keyboard: true)
         case (.drawing, .escape) where keyboardCharge: cancelDraw(keyboard: true)
         case (.riding, .space), (.riding, .up), (.riding, .w): leap()
@@ -104,6 +103,15 @@ final class Session: ObservableObject {
         case (.paused, .escape), (.paused, .p): resume()
         case (.logbook, .enter): continueRide()
         case (.harbor, .g), (.logbook, .g): show(.outfitter)
+        case (.harbor, _):
+            guard let index = SurfKey.levelKeys.firstIndex(of:key), let level = Level(rawValue:index+1) else { return false }
+            select(level)
+        case (.outfitter, .a), (.outfitter, .d):
+            let pages = Gear.allCases.count / Self.gearPageSize
+            selectGearPage((gearPage + pages + (key == .a ? -1 : 1)) % pages)
+        case (.outfitter, .one): selectGearPage(0)
+        case (.outfitter, .two): selectGearPage(1)
+        case (.outfitter, .three): selectGearPage(2)
         case (.outfitter, .up), (.outfitter, .down), (.outfitter, .left), (.outfitter, .right):
             moveGear(key)
         case (.outfitter, .enter): buy(selectedGear)
@@ -114,7 +122,12 @@ final class Session: ObservableObject {
         return true
     }
     func best(for level: Level) -> Int {
-        level == .coast ? book.best : (book.iceBest ?? 0)
+        book.best(for:level)
+    }
+    func cycleLevel(_ direction: Int) {
+        let levels = Level.allCases
+        let index = ride.level.rawValue - 1
+        select(levels[(index + direction.signum() + levels.count) % levels.count])
     }
     func select(_ level: Level) {
         guard screen == .harbor, ride.level != level else { return }
@@ -122,15 +135,17 @@ final class Session: ObservableObject {
         book.lastLevel = level
         book.save(store)
     }
-    var canAdvance: Bool { screen == .logbook && ride.arrived && ride.level == .coast }
+    var canAdvance: Bool { screen == .logbook && ride.arrived && ride.level.next != nil }
     func continueRide() {
         guard screen == .logbook else { return }
-        let advance = canAdvance
+        let next = canAdvance ? ride.level.next : nil
         harbor()
-        if advance { select(.ice) }
+        if let next { select(next) }
     }
     func beginDraw(keyboard: Bool = false) {
         guard screen == .harbor else { return }
+        // An arrow that chose a harbor must not start a turn at launch.
+        held.subtract([.left, .right])
         keyboardCharge = keyboard
         start = clock
         screen = .drawing
@@ -210,9 +225,7 @@ final class Session: ObservableObject {
         guard ticket, screen == .paused || screen == .riding else { return }
         let distance = Int(ride.distance)
         newRecord = distance > best(for:ride.level)
-        if newRecord {
-            if ride.level == .ice { book.iceBest = distance } else { book.best = distance }
-        }
+        if newRecord { book.record(distance, for:ride.level) }
         book.bank = min(99999999,book.bank + ride.haul)
         if ride.arrived { book.passages = min(99999999,book.passages+1) }
         book.save(store)
@@ -233,18 +246,26 @@ final class Session: ObservableObject {
     func back() {
         if screen == .outfitter {
             // Don't steer the next ride with a held menu arrow.
-            held.subtract([.left, .right, .up, .down])
+            held.subtract([.left, .right, .up, .down, .a, .d])
         }
         screen = returnTo
     }
+    private static let gearPageSize = 6
+    var gearPage: Int { selectedGear.rawValue / Self.gearPageSize }
+    func selectGearPage(_ page: Int) {
+        guard screen == .outfitter, page != gearPage,
+              (0..<(Gear.allCases.count / Self.gearPageSize)).contains(page) else { return }
+        selectedGear = Gear.allCases[page * Self.gearPageSize]
+    }
     private func moveGear(_ key: SurfKey) {
-        // The two columns follow Gear.allCases, top to bottom.
-        let rows = Gear.allCases.count / 2
+        // Each page has two columns, listed top to bottom.
+        let rows = Self.gearPageSize / 2
+        let start = gearPage * Self.gearPageSize
         let index = selectedGear.rawValue
         let row = index % rows
         switch key {
-        case .left: selectedGear = Gear.allCases[row]
-        case .right: selectedGear = Gear.allCases[rows + row]
+        case .left: selectedGear = Gear.allCases[start + row]
+        case .right: selectedGear = Gear.allCases[start + rows + row]
         case .up where row > 0: selectedGear = Gear.allCases[index - 1]
         case .down where row < rows - 1: selectedGear = Gear.allCases[index + 1]
         default: break
