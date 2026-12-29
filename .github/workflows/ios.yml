@@ -76,7 +76,12 @@ jobs:
         run: |
           set -euo pipefail
           xcrun simctl install "$DEVICE" "$APP"
-          launch=$(xcrun simctl launch "$DEVICE" com.ingwarski.tidefall)
+          # Keep the iPhone on a fresh save. Exercise the second harbor on iPad.
+          if [[ "$FAMILY" == iPad ]]; then
+            launch=$(xcrun simctl launch "$DEVICE" com.ingwarski.tidefall --ice)
+          else
+            launch=$(xcrun simctl launch "$DEVICE" com.ingwarski.tidefall)
+          fi
           echo "$launch"
           pid=${launch##*: }
           [[ $pid =~ ^[1-9][0-9]*$ ]]

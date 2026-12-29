@@ -13,8 +13,27 @@ private final class Artwork {
         let source = CGImageSourceCreateWithURL(url as CFURL, nil)!
         return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately:true] as CFDictionary)!
     }
-    let bays = ["dawn", "storm", "ember"].map { load($0, "jpg") }
+    let bays = ["dawn", "storm", "ember", "fjord", "vault", "aurora"].map { load($0, "jpg") }
     let rider = load("rider", "png"), reef = load("reef", "png")
+    let bergs: [CGImage] = {
+        let atlas = load("bergs","png")
+        precondition(atlas.width == 1280 && atlas.height == 558, "Incorrect ice atlas dimensions")
+        return [(6,300,389), (407,76,434), (854,114,423)].map { x, y, width in
+            atlas.cropping(to:CGRect(x:x,y:y,width:width,height:445-y))!
+        }
+    }()
+    // Tint the ice once for the moonlit strait, keeping the foreground opaque.
+    lazy var moonlit = bergs.map { ice -> CGImage in
+        let rect = CGRect(x:0,y:0,width:ice.width,height:ice.height)
+        let c = CGContext(data:nil,width:ice.width,height:ice.height,bitsPerComponent:8,
+                          bytesPerRow:0,space:CGColorSpaceCreateDeviceRGB(),
+                          bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
+        c.draw(ice,in:rect)
+        c.setBlendMode(.sourceAtop)
+        c.setFillColor(red:0.02,green:0.11,blue:0.26,alpha:0.34)
+        c.fill(rect)
+        return c.makeImage()!
+    }
     let stacks: [CGImage] = {
         let atlas = load("stacks", "png")
         return [(3,102,456), (464,0,419), (896,76,320)].map { x, y, width in
@@ -97,6 +116,8 @@ private struct Camera {
     let quiet: Bool
     let w,h: Double
     private var art: Artwork { .shared }
+    var polar: Bool { run.level == .ice }
+    var bay: Int { (polar ? 3 : 0) + run.zone }
     var bob: Double { quiet ? 0 : sin(1.75*time) * h * 0.0035 }
     var horizon: Double { h*(title ? 0.56 : 0.425) + bob - (quiet ? 0 : run.altitude*h*0.014) }
     var center: Double { title ? w*0.557 : w*0.5 }
@@ -114,23 +135,23 @@ private struct Camera {
         return t*t*(3-2*t)
     }
     private var flash: Double {
-        guard !quiet && run.zone == 1 else { return 0 }
+        guard !polar && !quiet && run.zone == 1 else { return 0 }
         let t = time.truncatingRemainder(dividingBy: 8.6)
         return 0.15 * (max(0, 1-abs(t-1.55)*16) + max(0, 1-abs(t-1.8)*8))
     }
     var frame: OceanFrame {
-        OceanFrame(zone:run.zone,
+        OceanFrame(zone:bay,
             optics:SIMD4(Float(w),Float(h),Float(horizon),Float(tail)),
             movement:SIMD4(Float(run.distance),Float(cameraX),Float(zoom),Float(time.truncatingRemainder(dividingBy:4096))),
-            viewport:SIMD4(Float(run.zone),Float(transition),quiet ? 0.4 : 1,Float(flash)))
+            viewport:SIMD4(Float(bay),Float(transition),quiet ? 0.4 : 1,Float(flash)))
     }
     func coast(_ c: CGContext) {
         c.interpolationQuality = .high
-        backdrop(c, run.zone)
+        backdrop(c, bay)
         if run.zone < 2, transition > 0 {
             c.saveGState()
             c.setAlpha(transition)
-            backdrop(c, run.zone+1)
+            backdrop(c, bay+1)
             c.restoreGState()
         }
         if !title {
@@ -155,11 +176,11 @@ private struct Camera {
 
     private func backdrop(_ c: CGContext, _ zone: Int) {
         let plate = art.bays[zone]
-        let waterline = [0.562,0.535,0.517][zone]
-        let approach = max(0,run.distance-Double(zone)*500)/500
+        let waterline = [0.562,0.535,0.517,0.514,0.497,0.486][zone]
+        let approach = max(0,run.distance-Double(zone % 3)*500)/500
         let f = title ? 1.036 : 1.055 / (1 - approach*0.315)
         let width = max(w,h*(title ? 1.83 : 1.66))*f
-        let bias = zone == 0 ? 0.66 : 0.42
+        let bias = polar ? 0.63 : (zone == 0 ? 0.66 : 0.42)
         let x = (w-width)*bias - cameraX*w*0.0025
         let skyH = max(horizon+1,h*waterline*(title ? 1.03 : 0.90)*f)
         // Pin the photographed waterline to the same horizon in every part of the course.
@@ -179,12 +200,13 @@ private struct Camera {
         if !quiet, run.impact > 0.3 { c.translateBy(x:sin(time*94)*h*run.impact*0.01, y:0) }
         if !title { shoreline(c) }
         drift(c)
-        if !quiet { flight(c) }
+        if !quiet && !polar { flight(c) }
         if !title {
             // Painter's order, farthest first. Cues disappear at the same plane as collision.
-            let end = min(Voyage.course.count, run.passed+32)
+            let route = run.marks
+            let end = min(route.count, run.passed+32)
             for i in (run.passed..<end).reversed() {
-                let m = Voyage.course[i], z = m.z-run.distance
+                let m = route[i], z = m.z-run.distance
                 guard z < 174 else { continue }
                 let p = project(m.x,z)
                 let unit = zoom/(9.6+z)
@@ -194,6 +216,7 @@ private struct Camera {
                 c.translateBy(x:p.x, y:p.y)
                 c.scaleBy(x:unit,y:unit)
                 switch m.kind {
+                case .shelf: shelf(c, m.size)
                 case .reef,.headland:
                     if m.kind == .headland {
                         // A low skerry or group of linked stacks off the racing line.
@@ -211,6 +234,7 @@ private struct Camera {
                 c.restoreGState()
             }
         }
+        if polar && !quiet { snowfall(c) }
         surfer(c)
         if !title, run.impact > 0 {
             c.color(0.96,0.24,0.09,run.impact*0.26)
@@ -231,9 +255,11 @@ private struct Camera {
             guard z > -2 && z < 183 else { continue }
             let coast = min(2,Int(worldZ/500))
             let t = Int(11+10*cos(n*16.4)) % 5
-            let type = [[0,0,2,1,0], [1,2,1,0,2], [2,2,0,2,1]][coast][t]
+            let type = polar ? [[0,1,0,2,0],[1,1,0,2,1],[2,0,1,0,2]][coast][t]
+                             : [[0,0,2,1,0], [1,2,1,0,2], [2,2,0,2,1]][coast][t]
             let width = 17.4 + 5.3*cos(n*6.9)
-            let height = width * [0.47,1.13,0.96][type] * (1+0.24*cos(n*23.01))
+            let aspect = polar ? [0.32,0.85,0.78][type] : [0.47,1.13,0.96][type]
+            let height = width * aspect * (1+0.24*cos(n*23.01))
             let x = side * (29 + width*0.5 + 8.5*sin(n*4.07))
             let origin = project(x,z)
             let scale = zoom/(9.6+z)
@@ -242,7 +268,7 @@ private struct Camera {
             c.saveGState()
             c.translateBy(x:origin.x, y:origin.y)
             c.scaleBy(x:scale * (sin(n*1.86) < 0 ? -1 : 1), y:scale)
-            let image = art.stacks[type]
+            let image = polar ? (coast == 2 ? art.moonlit[type] : art.bergs[type]) : art.stacks[type]
             c.setAlpha(0.27*mist)
             c.color(0.01,0.055,0.058,0.8)
             c.oval(0,0.16,width*0.56,width*0.041)
@@ -272,6 +298,61 @@ private struct Camera {
         }
     }
 
+    private func shelf(_ c: CGContext, _ radius: Double) {
+        // A low continuous lip spans the whole channel. Amber arrows point up
+        // so it reads differently from the flat turquoise currents.
+        c.color(0.04,0.19,0.32,0.66)
+        c.oval(0,0.05,radius*1.09,0.34)
+        let slab = art.bergs[0]
+        for i in -2...2 {
+            let x = Double(i)*radius*0.40
+            let height = 0.96 + 0.14*cos(Double(i)*1.35)
+            c.saveGState()
+            c.translateBy(x:x,y:0.04)
+            if !i.isMultiple(of:2) { c.scaleBy(x:-1,y:1) }
+            c.place(slab,-radius*0.24,-height,radius*0.48,height)
+            c.restoreGState()
+        }
+        c.setLineJoin(.round)
+        for i in -2...2 {
+            let x = Double(i)*radius*0.39
+            let y = -1.35 + 0.06*sin(time*7)
+            for j in 0...1 {
+                let top = y - 0.34*Double(j)
+                let points = [CGPoint(x:x-0.46,y:top),CGPoint(x:x,y:top-0.32),CGPoint(x:x+0.46,y:top)]
+                c.setStrokeColor(red:0,green:0.09,blue:0.17,alpha:0.85)
+                c.setLineWidth(0.24)
+                c.addLines(between:points)
+                c.strokePath()
+                c.setStrokeColor(red:1,green:0.72,blue:0.21,alpha:1)
+                c.setLineWidth(0.115)
+                c.addLines(between:points)
+                c.strokePath()
+            }
+        }
+    }
+
+    private func snowfall(_ c: CGContext) {
+        // Wrap snow in world space. Close flakes expand from the vanishing
+        // point while the far field settles slowly into the fjord.
+        let travel = run.distance + time*0.42
+        for i in 0..<240 {
+            let k = Double(i)
+            let z = k*17.253 - travel
+            let depth = z - floor(z/58)*58
+            let x = 30*sin(k*93.84) + 1.6*sin(time*0.5+k)
+            let fall = k*5.747 - time*(0.7+0.4*cos(k))
+            let height = fall - floor(fall/22)*22
+            let base = project(x,depth)
+            let m = zoom/(9.6+depth)
+            let y = base.y - height*m
+            guard base.x > 0, base.x < w, y > 0, y < h else { continue }
+            let r = max(0.48,m*0.038)
+            c.color(0.87,0.96,1,min(1,depth/4)*min(1,(58-depth)/8)*(0.45+0.2*sin(k+time)))
+            c.oval(base.x,y,r,r*1.21)
+        }
+    }
+
     private func rock(_ c: CGContext, _ r: Double, _ danger: Bool, _ reverse: Bool) {
         if reverse { c.scaleBy(x:-1,y:1) }
         c.color(0.015,0.09,0.09,0.38)
@@ -279,9 +360,9 @@ private struct Camera {
         c.saveGState()
         c.scaleBy(x:1,y:-0.45)
         c.setAlpha(0.26)
-        c.place(art.reef,-r,-r,2*r,r)
+        c.place(polar ? art.bergs[0] : art.reef,-r,-r,2*r,r)
         c.restoreGState()
-        c.place(art.reef,-r,-r*0.96,2*r,r)
+        c.place(polar ? art.bergs[0] : art.reef,-r,-r*0.96,2*r,r)
         for n in 0..<46 {
             let u = Double(n)/46
             let surf = sin(u*78 + time*3.8)
@@ -382,7 +463,7 @@ private struct Camera {
             c.color(0.76,0.94,0.99,0.13+0.08*sin(time*3+k))
             c.oval(p.x,p.y,r*(0.07+abs(sin(k))*0.19),0.016*r)
         }
-        if run.zone == 0 || run.zone == 2 {
+        if !polar && (run.zone == 0 || run.zone == 2) {
             for i in 0..<48 {
                 let k = Double(i)
                 let u = (k*0.381+time*0.009).truncatingRemainder(dividingBy:1)

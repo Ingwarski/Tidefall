@@ -65,18 +65,26 @@ static float ripple(texture2d<float> coast, float2 coord, float lod) {
 static float3 bay(texture2d<float> coast, float2 p, constant OceanFrame &f, Sea sea, int zone) {
     float2 size = f.optics.xy;
     float horizon = f.optics.z;
-    float waterline = zone == 0 ? 0.562 : (zone == 1 ? 0.535 : 0.517);
-    float travel = clamp((f.movement.x - float(zone)*500.0)/500.0, 0.0, 1.0);
+    const float waterlines[] = {0.562,0.535,0.517,0.514,0.497,0.486};
+    float waterline = waterlines[zone];
+    float travel = clamp((f.movement.x - float(zone % 3)*500.0)/500.0, 0.0, 1.0);
     // Perspective approach to the distant skyline. Near islands are projected
     // individually in the same world as the surfer and the reefs.
     float magnify = 1.0/(1.0 - travel*0.315);
     float width = max(size.x,size.y*1.66) * 1.055 * magnify;
-    float anchor = zone == 0 ? 0.54 : (zone == 1 ? 0.58 : 0.43);
+    const float anchors[] = {0.54,0.58,0.43,0.60,0.51,0.54};
+    float anchor = anchors[zone];
     float x = (p.x - (size.x-width)*anchor + f.movement.y*size.x*0.003) / width;
     float skyHeight = max(horizon+1.0,size.y * waterline * 0.93 * magnify);
     float y = p.y - horizon;
     if (y <= 0) {
-        return coast.sample(photo,float2(x, waterline*(1.0+y/skyHeight)),level(0.0)).rgb;
+        float3 sky = coast.sample(photo,float2(x, waterline*(1.0+y/skyHeight)),level(0.0)).rgb;
+        if (zone == 5 && f.viewport.z > 0.5) {
+            // Slow variations in the luminosity of the green auroral curtains.
+            float glow = smoothstep(0.04,0.34,sky.g-sky.r) * saturate(-y/skyHeight*2.0);
+            sky *= 1.0 + 0.29 * glow * sin(21.0*x + 0.9*f.movement.w + 3.0*sin(x*5.3));
+        }
+        return sky;
     }
 
     float v = y / (size.y - horizon);
@@ -97,11 +105,12 @@ static float3 bay(texture2d<float> coast, float2 p, constant OceanFrame &f, Sea 
     reflected.y = clamp(reflected.y,waterline + 0.006 * sea.fade,0.995);
     float3 light = coast.sample(photo,reflected,level(4.35*sea.fade)).rgb;
     float3 tint = zone == 2 ? float3(1.1,0.86,0.69) : float3(0.78,1.04,1.15);
-    float sun = zone == 0 ? 0.655 : (zone == 1 ? 0.504 : 0.59);
+    const float suns[] = {0.655,0.504,0.59,0.604,0.51,0.665};
+    float sun = suns[zone];
     float path = exp(-abs(x + slope.x*0.29 - sun)*18.0);
     float sparkle = smoothstep(0.055,0.225,wave - slope.y*0.09);
     float3 specular = zone == 2 ? float3(1.0,0.40,0.12) :
-                       (zone == 0 ? float3(1.0,0.84,0.61) : float3(0.88,0.95,1.0));
+                       ((zone == 0 || zone == 3) ? float3(1.0,0.84,0.61) : float3(0.88,0.95,1.0));
     float3 color = light * (1.0 + sea.fade * sea.slope.y * 0.69);
     color += sea.fade * (tint * wave * 0.89 + specular * path * sparkle * 0.92);
     color += float3(0.51,0.74,0.73) * smoothstep(0.24,0.37,wave + 0.4*sea.slope.y) * sea.fade;
@@ -115,7 +124,7 @@ fragment float4 tidalWater(Ray ray [[stage_in]], constant OceanFrame &f [[buffer
     if (p.y > f.optics.z) sea = surface(p,f);
     int zone = int(f.viewport.x);
     float3 color = bay(current,p,f,sea,zone);
-    if (zone < 2 && f.viewport.y > 0) {
+    if (zone % 3 < 2 && f.viewport.y > 0) {
         color = mix(color,bay(next,p,f,sea,zone+1),f.viewport.y);
     }
     return float4(mix(color,float3(0.72,0.86,1),f.viewport.w),1);

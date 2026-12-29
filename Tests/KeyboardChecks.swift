@@ -144,6 +144,7 @@ extension Checks {
         }
         for (mac, hardware, mapped) in [
             (kVK_LeftArrow, GCKeyCode.leftArrow, SurfKey.left), (kVK_RightArrow, .rightArrow, .right),
+            (kVK_ANSI_1, .one, .one), (kVK_ANSI_2, .two, .two),
             (kVK_ANSI_A, .keyA, .a), (kVK_ANSI_D, .keyD, .d), (kVK_ANSI_W, .keyW, .w),
             (kVK_UpArrow, .upArrow, .up), (kVK_Space, .spacebar, .space), (kVK_Escape, .escape, .escape),
             (kVK_ANSI_P, .keyP, .p), (kVK_Return, .returnOrEnter, .enter), (kVK_ANSI_KeypadEnter, .keypadEnter, .enter)

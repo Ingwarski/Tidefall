@@ -34,6 +34,7 @@ struct TidefallApp: App {
     private var game: some View {
         TidefallView(game:session, live:true)
             .onAppear {
+                if CommandLine.arguments.contains("--ice") { session.select(.ice) }
                 session.keyboard.connect(to: session)
                 // Compile the Mac shader and prepare textures before the first launch.
                 _ = Seascape.ocean

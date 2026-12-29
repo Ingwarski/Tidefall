@@ -4,12 +4,12 @@ import SwiftUI
 enum MotionChecks {
     static let width = 640, height = 360
 
-    @MainActor static func frame(_ distance: Double) -> [UInt8] {
-        var ride = Voyage()
+    @MainActor static func frame(_ distance: Double, _ level: Level) -> [UInt8] {
+        var ride = Voyage(level:level)
         ride.time = 8
         ride.distance = distance
         ride.speed = 25
-        ride.passed = Voyage.course.count // Hide pickups, reefs and other course markers.
+        ride.passed = ride.marks.count // Hide pickups, reefs and other course markers.
         let view = Seascape(ride: ride, clock: 8, title: false, tension: 0, still: false)
             .frame(width: CGFloat(width), height: CGFloat(height))
         let renderer = ImageRenderer(content: view)
@@ -66,17 +66,19 @@ enum MotionChecks {
 
     @MainActor static func main() {
         precondition(Seascape.ocean != nil, "Motion checks require the Metal ocean pipeline")
-        for distance in [72.0, 627, 1183] {
-            let a = frame(distance)
-            precondition(a == frame(distance), "Repeated render changed while motion was frozen")
-            let water = frame(distance + 0.55)
-            let shore = frame(distance + 6)
-            for side in [-1, 1] {
-                let waves = matches(a, water, side: side, water: true)
-                let coast = matches(a, shore, side: side, water: false)
-                print("Metres", distance, "side", side, "downward water", waves, "outward shore", coast)
-                precondition(waves.forward >= 6 && waves.forward > waves.reverse * 2, "Water should flow down past the rider")
-                precondition(coast.forward >= 3 && coast.forward > coast.reverse, "Shore should move away from the centre")
+        for level in Level.allCases {
+            for distance in [72.0, 627, 1183] {
+                let a = frame(distance,level)
+                precondition(a == frame(distance,level), "Repeated render changed while motion was frozen")
+                let water = frame(distance + 0.55,level)
+                let shore = frame(distance + 6,level)
+                for side in [-1, 1] {
+                    let waves = matches(a, water, side: side, water: true)
+                    let coast = matches(a, shore, side: side, water: false)
+                    print(level.title, "metres", distance, "side", side, "downward water", waves, "outward shore", coast)
+                    precondition(waves.forward >= 6 && waves.forward > waves.reverse * 2, "Water should flow down past the rider")
+                    precondition(coast.forward >= 3 && coast.forward > coast.reverse, "Shore should move away from the centre")
+                }
             }
         }
         print("PASS repeatable render, downward water flow and outward shore motion on both sides")

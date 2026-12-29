@@ -30,6 +30,7 @@ final class Session: ObservableObject {
         self.store = store
         book = Journal.load(store)
         instrument = audible ? Instrument() : nil
+        ride = Voyage(level: book.lastLevel ?? .coast)
     }
     func advance(to now: Double) {
         guard foreground else { return }
@@ -82,6 +83,8 @@ final class Session: ObservableObject {
         }
         guard !held.contains(key) else { return true }
         switch (screen, key) {
+        case (.harbor, .one): select(.coast)
+        case (.harbor, .two): select(.ice)
         case (.harbor, .space): beginDraw(keyboard: true)
         case (.drawing, .escape) where keyboardCharge: cancelDraw(keyboard: true)
         case (.riding, .space), (.riding, .up), (.riding, .w): leap()
@@ -92,12 +95,28 @@ final class Session: ObservableObject {
             return true
         case (.riding, .escape), (.riding, .p): pause()
         case (.paused, .escape), (.paused, .p): resume()
-        case (.logbook, .enter): harbor()
+        case (.logbook, .enter): continueRide()
         case (.settings, .escape), (.guide, .escape), (.outfitter, .escape): back()
         default: return false
         }
         held.insert(key)
         return true
+    }
+    func best(for level: Level) -> Int {
+        level == .coast ? book.best : (book.iceBest ?? 0)
+    }
+    func select(_ level: Level) {
+        guard screen == .harbor, ride.level != level else { return }
+        ride = Voyage(level:level)
+        book.lastLevel = level
+        book.save(store)
+    }
+    var canAdvance: Bool { screen == .logbook && ride.arrived && ride.level == .coast }
+    func continueRide() {
+        guard screen == .logbook else { return }
+        let advance = canAdvance
+        harbor()
+        if advance { select(.ice) }
     }
     func beginDraw(keyboard: Bool = false) {
         guard screen == .harbor else { return }
@@ -178,8 +197,11 @@ final class Session: ObservableObject {
     }
     func bankRun() {
         guard ticket, screen == .paused || screen == .riding else { return }
-        newRecord = Int(ride.distance) > book.best
-        book.best = max(Int(ride.distance),book.best)
+        let distance = Int(ride.distance)
+        newRecord = distance > best(for:ride.level)
+        if newRecord {
+            if ride.level == .ice { book.iceBest = distance } else { book.best = distance }
+        }
         book.bank = min(99999999,book.bank + ride.haul)
         if ride.arrived { book.passages = min(99999999,book.passages+1) }
         book.save(store)
@@ -189,7 +211,7 @@ final class Session: ObservableObject {
     func harbor() {
         endDrag(tap:false)
         ticket = false
-        ride = Voyage()
+        ride = Voyage(level:ride.level)
         screen = .harbor
     }
     func show(_ page: Screen) {

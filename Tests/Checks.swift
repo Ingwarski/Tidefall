@@ -183,6 +183,18 @@ struct Checks {
         controls(isolated)
         isolated.removePersistentDomain(forName:suite)
         keyboard(isolated)
+        isolated.removePersistentDomain(forName:suite)
+        ice(isolated)
+        isolated.removePersistentDomain(forName:suite)
+        let legacy = #"{"bank":215,"best":912,"passages":0,"rig":[1,2,0],"music":false,"effects":true,"haptics":false}"#
+        isolated.set(Data(legacy.utf8), forKey:"tidefall.v1")
+        let upgraded = Session(store:isolated,audible:false)
+        precondition(upgraded.ride.level == .coast && upgraded.best(for:.coast) == 912)
+        upgraded.select(.ice)
+        let fresh = Session(store:isolated,audible:false)
+        precondition(fresh.best(for:.ice) == 0 && fresh.best(for:.coast) == 912)
+        precondition(fresh.book.bank == 215 && fresh.book.rig == [1,2,0] && !fresh.book.music && !fresh.book.haptics)
+        print("PASS preserving original journal and preferences through a level change")
         acousticCheck()
     }
 }

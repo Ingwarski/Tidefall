@@ -59,5 +59,47 @@ enum Capture {
         frame("Result")
         s.show(.outfitter)
         frame("Shop",568,320)
+        s.back()
+        s.harbor()
+        s.accessibleLaunch()
+        s.ride.distance = Voyage.goal
+        s.ride.passed = s.ride.marks.count
+        s.bankRun()
+        frame("NextLevel",720,360)
+        s.continueRide()
+        precondition(s.ride.level == .ice && s.screen == .harbor)
+        frame("IceHarbor")
+        frame("IceTablet",1024,768,1)
+        frame("IceMini",568,320)
+        s.show(.guide)
+        frame("IceGuide",568,320)
+        s.back()
+        s.accessibleLaunch()
+        s.ride.vertical = 0
+        s.ride.boost = 0
+        func position(_ z: Double, _ x: Double) {
+            s.ride.distance = z
+            s.ride.x = x
+            s.ride.passed = s.ride.marks.prefix(while:{$0.z<=z}).count
+            s.ride.time = z / s.ride.speed
+            s.clock = s.ride.time
+        }
+        position(72,2)
+        frame("Fjord")
+        position(245,-4)
+        precondition(s.ride.shelfAhead)
+        frame("Shelf")
+        position(627,2)
+        frame("Vault")
+        position(1183,4)
+        frame("Aurora")
+        position(1300,0)
+        frame("Sound")
+        s.ride.shelvesCleared = 3
+        position(Voyage.goal,0)
+        s.bankRun()
+        frame("IceResult",568,320)
+        s.harbor()
+        frame("IceRecord",568,320)
     }
 }

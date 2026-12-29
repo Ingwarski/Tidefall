@@ -69,6 +69,7 @@ private struct GoldButton: View {
         .lineLimit(1).minimumScaleFactor(0.78)
         .font(.system(size:17,weight:.bold))
         .foregroundStyle(Color.ink)
+        .padding(.horizontal,12)
         .frame(maxWidth:.infinity,minHeight:50)
         .background(LinearGradient(colors:[Color(red:1,green:0.85,blue:0.55),.gold],
                                    startPoint:.top,endPoint:.bottom),in: Capsule())
@@ -79,11 +80,12 @@ private struct GoldButton: View {
 
 private struct LaunchPad: View {
     @ObservedObject var game: Session
+    let compact: Bool
     @GestureState private var drawing = false
     var body: some View {
         let armed = game.screen == .drawing
         let ready = game.tension >= 0.92
-        let prompt = game.hasKeyboard ? "Hold Space to launch" : "Hold to launch"
+        let prompt = game.hasKeyboard ? (compact ? "Hold Space" : "Hold Space to launch") : "Hold to launch"
         ZStack {
             GoldButton(text:armed ? (ready ? "Release now!" : "Keep holding") : prompt,
                        symbol:armed ? "arrow.up" : "play.fill")
@@ -179,7 +181,13 @@ struct TidefallView: View {
                 .opacity(game.screen == .drawing ? 0 : 1)
                 .allowsHitTesting(game.screen != .drawing)
             VStack(spacing:0) {
-                SunSeal().frame(height:unit*0.137)
+                if game.ride.level == .ice {
+                    Image(systemName:"snowflake").font(.system(size:unit*0.12,weight:.light))
+                        .foregroundStyle(Color.aqua).frame(height:unit*0.137)
+                        .shadow(color:.ink,radius:5).accessibilityHidden(true)
+                } else {
+                    SunSeal().frame(height:unit*0.137)
+                }
                 Text("TIDEFALL")
                     .font(.custom("Baskerville-SemiBold",size:unit*0.202))
                     .tracking(unit*0.009)
@@ -188,12 +196,13 @@ struct TidefallView: View {
                     .padding(.top,unit*0.012)
                 HStack(spacing:unit*0.04) {
                     Rectangle().frame(height:0.7)
-                    Text("THE LOST COAST").font(.system(size:max(10,unit*0.035),weight:.semibold))
+                    Text(game.ride.level.title.uppercased()).font(.system(size:max(10,unit*0.035),weight:.semibold))
                         .tracking(unit*0.012).fixedSize()
                     Rectangle().frame(height:0.7)
-                }.foregroundStyle(Color.gold).frame(width:unit*0.88)
+                }.foregroundStyle(game.ride.level == .ice ? Color.aqua : Color.gold)
+                    .frame(width:unit*0.88).shadow(color:.black,radius:3)
                 Spacer().frame(height:min(64, size.height*0.115))
-                LaunchPad(game:game).frame(width:max(185,unit*0.80))
+                LaunchPad(game:game,compact:unit < 285).frame(width:max(185,unit*0.80))
                 if game.screen != .drawing {
                     Button { game.show(.outfitter) } label: {
                         Label("Upgrade gear",systemImage:"arrow.up.circle")
@@ -204,13 +213,41 @@ struct TidefallView: View {
             }
             .frame(width:unit)
             .position(x:size.width*0.233+pad*0.3,y:size.height*0.516)
-            if game.book.best > 0 && game.screen == .harbor {
-                Label("Best  \(game.book.best) m",systemImage:"flag.checkered").font(.system(size:14,weight:.medium))
-                    .shadow(color:.black,radius:4).padding(pad)
-                    .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.bottomTrailing)
+            if game.screen == .harbor {
+                VStack(alignment:.trailing,spacing:9) {
+                    let best = game.best(for:game.ride.level)
+                    if best > 0 {
+                        Label("Best  \(best) m",systemImage:"flag.checkered")
+                            .font(.system(size:14,weight:.medium)).shadow(color:.black,radius:4)
+                            .padding(.trailing,10)
+                    }
+                    levelPicker
+                }.padding(pad).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.bottomTrailing)
             }
         }
         .frame(width:size.width,height:size.height)
+    }
+
+    private var levelPicker: some View {
+        HStack(spacing:0) {
+            ForEach(Level.allCases,id:\.rawValue) { level in
+                let selected = game.ride.level == level
+                let tint = level == .ice ? Color.aqua : Color.gold
+                Button { game.select(level) } label: {
+                    HStack(spacing:6) {
+                        Image(systemName:level == .ice ? "snowflake" : "water.waves")
+                        Text("Level \(level.rawValue)")
+                    }
+                    .font(.system(size:14,weight:.semibold))
+                    .frame(width:94,height:44).contentShape(Capsule())
+                    .foregroundStyle(selected ? Color.ink : Color.pearl)
+                    .background(selected ? tint : Color.clear,in:Capsule())
+                }
+                .accessibilityLabel("Level \(level.rawValue), \(level.title)")
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }.padding(3).background(Color.ink.opacity(0.84),in:Capsule())
+            .overlay(Capsule().stroke(Color.pearl.opacity(0.45),lineWidth:0.8))
     }
 
     private func gauges(_ size: CGSize) -> some View {
@@ -231,7 +268,7 @@ struct TidefallView: View {
                 Spacer()
                 HStack(alignment:.bottom) {
                     VStack(alignment:.leading,spacing:8) {
-                        Text("\(ride.zone+1)/3  ·  \(Voyage.shores[ride.zone])")
+                        Text("\(ride.zone+1)/3  ·  \(ride.shore)")
                             .font(.system(size:15,weight:.semibold))
                         ZStack(alignment:.leading) {
                             Capsule().fill(.white.opacity(0.33))
@@ -267,9 +304,17 @@ struct TidefallView: View {
     }
 
     private func rideHint(_ ride: Voyage) -> String? {
-        if ride.impact > 0 { return "Reef hit · Speed lost" }
-        if ride.clearance > 0 { return "Reef cleared" }
-        if ride.jumpWindow { return game.hasKeyboard ? "Reef ahead  ·  Press Space" : "Reef ahead  ·  Tap to jump" }
+        let ice = ride.level == .ice
+        if ride.impact > 0 { return ice ? "Ice hit · Speed lost" : "Reef hit · Speed lost" }
+        if ride.jumpWindow {
+            let hazard = ride.shelfAhead ? "Ice shelf" : (ice ? "Ice floe" : "Reef")
+            return game.hasKeyboard ? "\(hazard)  ·  Press Space" : "\(hazard)  ·  Tap to jump"
+        }
+        if ride.clearance > 0 {
+            if ride.clearedShelf { return "Shelf cleared  ·  +\(Voyage.shelfBonus) amber" }
+            return ice ? "Ice floe cleared" : "Reef cleared"
+        }
+        if let metres = ride.shelfWarning { return "Ice shelf in \(metres) m" }
         if ride.time < 5.5 {
             return game.hasKeyboard ? "← → or A/D   ·   Space jumps   ·   Esc pauses" : "Drag to steer    ·    Tap to jump"
         }
@@ -281,19 +326,31 @@ struct TidefallView: View {
         return VStack(spacing:compact ? 9 : 16) {
             switch game.screen {
             case .logbook:
-                heading(game.ride.arrived ? "Coast crossed" : (game.newRecord ? "Personal best" : "Ride complete"))
+                heading(game.ride.arrived ? (game.canAdvance ? "Coast crossed" : "Ice Passage crossed") : (game.newRecord ? "Personal best" : "Ride complete"))
                 Text("\(Int(game.ride.distance)) m").font(.system(size:compact ? 46 : 62,weight:.medium,design:.serif))
                 HStack(spacing:22) {
                     Label("+\(game.ride.haul) amber",systemImage:"diamond.fill").foregroundStyle(Color.gold)
                     Text("Best chain  ×\(game.ride.longest)")
                 }.font(.system(size:16,weight:.medium))
+                if game.canAdvance {
+                    Text("Next  ·  The Ice Passage").foregroundStyle(Color.aqua)
+                } else if game.ride.level == .ice {
+                    Text("Ice shelves cleared  \(game.ride.shelvesCleared)/3").foregroundStyle(Color.aqua)
+                }
                 HStack(spacing:14) {
-                    Button { game.show(.outfitter) } label: { Text("Upgrade gear").frame(maxWidth:.infinity,minHeight:50) }
-                    Button(action:game.harbor) { GoldButton(text:game.hasKeyboard ? "Ride again  ↵" : "Ride again",symbol:"arrow.clockwise") }
+                    if game.canAdvance {
+                        Button(action:game.harbor) { Text("Ride again").frame(maxWidth:.infinity,minHeight:50) }
+                    } else {
+                        Button { game.show(.outfitter) } label: { Text("Upgrade gear").frame(maxWidth:.infinity,minHeight:50) }
+                    }
+                    Button(action:game.continueRide) {
+                        GoldButton(text:(game.canAdvance ? "Level 2" : "Ride again") + (game.hasKeyboard ? "  ↵" : ""),
+                                   symbol:game.canAdvance ? "snowflake" : "arrow.clockwise")
+                    }
                 }.frame(maxWidth:430)
             case .paused:
                 heading("Paused")
-                Text("\(Int(game.ride.distance)) m   ·   \(Voyage.shores[game.ride.zone])")
+                Text("\(Int(game.ride.distance)) m   ·   \(game.ride.shore)")
                 Button(action:game.resume) { GoldButton(text:game.hasKeyboard ? "Resume  ·  Esc" : "Resume",symbol:"play.fill") }.frame(width:218)
                 HStack(spacing:26) {
                     Button("Settings") { game.show(.settings) }
@@ -311,7 +368,11 @@ struct TidefallView: View {
                     tip("arrow.left.and.right", game.hasKeyboard ? "Steer with ← and → or A and D. Esc or P pauses." : "Drag sideways to steer. Lift to hold your line.")
                     tip("diamond.fill","Collect amber to upgrade your gear.")
                     tip("chevron.up.2","Ride over turquoise currents to keep speed.")
-                    tip("arrow.up", game.hasKeyboard ? "Jump reefs with Space, ↑ or W. Reach 1,500 m." : "Tap or swipe up to clear reefs. Reach 1,500 m.")
+                    if game.ride.level == .ice {
+                        tip("snowflake",game.hasKeyboard ? "Jump shelves with Space, ↑ or W for \(Voyage.shelfBonus) amber." : "Tap or swipe up to jump shelves for \(Voyage.shelfBonus) amber.")
+                    } else {
+                        tip("arrow.up", game.hasKeyboard ? "Jump reefs with Space, ↑ or W. Reach 1,500 m." : "Tap or swipe up to clear reefs. Reach 1,500 m.")
+                    }
                 }.font(.system(size:compact ? 15 : 17,weight:.medium))
             case .outfitter:
                 HStack(spacing:20) {

@@ -1,8 +1,20 @@
-# Tidefall — The Lost Coast
+# Tidefall
 
 ![Tidefall launch screen, overlooking Fern Strait](Preview/Harbor.jpg)
 
-One board, one launch, 1,500 metres of prehistoric coastline. Use the current to reach the far side of an island before the board slows down. A strong start helps, but reading the water matters more. Every stretch can be cleared on the starting board.
+Ride two 1,500-metre crossings on a prehistoric surfboard. Follow the amber trails and catch currents to reach the far side before you lose speed. Both levels can be finished on the starting board.
+
+## Level 2 · The Ice Passage
+
+![The Ice Passage at dawn](Preview/IceHarbor.jpg)
+
+Choose **Level 2** at the harbor or press **2**. After finishing The Lost Coast, **Enter** takes you straight to the second harbor. Hold **Space** and release when the bar turns turquoise.
+
+The new slalom starts in **Mammoth Fjord**, dives under the ice of **Crystal Vault** at 500 m and emerges into **Aurora Sound** at 1,000 m. Steer between the ice floes. A low ice shelf spans the channel at 260, 740 and 1,220 m. Watch for the countdown and jump on the gold prompt. Each clean jump earns **5 amber** and saves your speed.
+
+| Crystal Vault | Aurora Sound |
+| --- | --- |
+| ![Surfing toward the cave exit](Preview/Vault.jpg) | ![Approaching the last shelf under the northern lights](Preview/Aurora.jpg) |
 
 ## Ride
 
@@ -10,17 +22,20 @@ Using the Mac preview or an external keyboard on iPhone or iPad? Hold **Space** 
 
 | Action | Keyboard |
 | --- | --- |
+| Choose a level at the harbor | **1** for The Lost Coast or **2** for The Ice Passage |
 | Steer | Hold **←** or **→**, or use **A** and **D**. Release to hold your line. |
 | Jump | **Space**, **↑** or **W** |
 | Pause or resume | **Esc** or **P** |
 | Cancel a charge or close a menu | **Esc** |
-| Return to launch after a ride | **Enter** |
+| Continue after a ride | **Enter** advances after a Level 1 win, or returns you to the current harbor |
 
-With touch or a mouse, hold the launch button until the bar turns turquoise, then release. Drag sideways on the water to steer. Tap, click or flick upward to jump a reef. Aim to land on the turquoise chevrons. Flying over one costs you its boost.
+With touch or a mouse, hold the launch button until the bar turns turquoise, then release. Drag sideways on the water to steer. Tap, click or flick upward to jump a reef, floe or ice shelf. Aim to land on the turquoise chevrons. Flying over one costs you its boost.
+
+## Level 1 · The Lost Coast
 
 Follow the amber trails through **Fern Strait**, **Thunder Arch** at 500 m and **Ember Reach** at 1,000 m. This is one continuous crossing. The counter at bottom left shows the distance to the next region or the 1,500 m finish. If you stay on a collision course, the reef prompt marks a good time to jump. Steering around the rocks keeps the board low for the next current.
 
-Amber rewards let you strengthen the sling, reduce drag on the hull or fit a faster-turning fin. Pause to bank a partial ride. Best distance, amber, gear and preferences stay on the device. Interrupted runs pause while the app remains in memory.
+Amber rewards let you strengthen the sling, reduce drag on the hull or fit a faster-turning fin. Pause to bank a partial ride. Each level has its own distance record. Your amber and upgrades carry over between levels. The game remembers your last harbor and preferences on this device. Interrupted runs pause while the app remains in memory.
 
 ![Following an amber trail](Preview/Run.jpg)
 
@@ -32,23 +47,23 @@ Amber rewards let you strengthen the sling, reduce drag on the hull or fit a fas
 
 Open **Tidefall.xcodeproj** with Xcode 16 or newer, select the **Tidefall** scheme and run on an iOS 17+ iPhone or iPad simulator in landscape. For hardware, select your signing team and an available bundle identifier. If the Metal compiler is missing, use [Xcode Components](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components). There are no package dependencies or services to configure.
 
-The [iOS workflow](.github/workflows/ios.yml) is set up for public main-branch pushes or manual dispatch. It checks the Swift simulation, builds for Simulator, checks bundled resources, starts both device families and retains launch screenshots for one day. No distribution signing or deployment is performed.
+The [iOS workflow](.github/workflows/ios.yml) is set up for public main-branch pushes or manual dispatch. It checks the Swift simulation, builds for Simulator, checks bundled resources, launches The Lost Coast on iPhone and The Ice Passage on iPad, and retains launch screenshots for one day. No distribution signing or deployment is performed.
 
 ## Local checks and preview
 
 On a Mac with current Swift command-line tools, run these scripts from the repository root.
 
-- `bash Tests/check.sh` exercises keyboard and touch controls, the course, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
-- `bash Tests/motion.sh` checks the Metal renderer on a Mac with a GPU. It holds time still, changes distance and measures the direction of water and shoreline movement in all three regions.
-- `bash Tests/capture.sh` renders twelve fixed screen states in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
+- `bash Tests/check.sh` exercises keyboard and touch controls, both courses, shelf timing and rewards, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
+- `bash Tests/motion.sh` checks the Metal renderer on a Mac with a GPU. It holds time still, changes distance and measures the direction of water and shoreline movement in all six regions.
+- `bash Tests/capture.sh` renders 24 fixed screen states in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
 - `bash Tests/preview.sh` builds **Tidefall Preview.app** for the current Mac. Move any previous preview aside before rebuilding.
 
 The Mac preview uses the same SwiftUI game and Metal ocean as iOS. It compiles the bundled shader while the harbor is showing. Haptics are available on supported iOS hardware. The simulator and real hardware are still needed to qualify touch response, frame pacing, speaker mix and interruptions. The generated `.build` directory and local preview app are disposable after testing.
 
 ## Inside the game
 
-- **Voyage.swift** runs the physics in 1/120-second steps. A shared course supplies both projected artwork and collision checks.
-- **Seascape.swift** projects [sea stacks, reefs and distant panoramas](ART.md) at different depths. **OceanRenderer.swift** and **Water.metal** project the view onto the waves. The water texture moves with board travel and steering, while wind ripples evolve over time.
+- **Voyage.swift** runs the physics in 1/120-second steps. Each course supplies both projected artwork and collision checks.
+- **Seascape.swift** projects [icebergs, sea stacks, reefs and distant panoramas](ART.md) at different depths. **OceanRenderer.swift** and **Water.metal** project the view onto the waves. The water texture moves with board travel and steering, while wind ripples evolve over time.
 - **Instrument.swift** creates the musical notes and effects in memory. The pulse follows speed, the harmony changes along the coast, and amber pickups and current chains play additional notes. The mix responds to the board's turn and height. Music, effects and haptics have independent controls.
 - **Keyboard.swift** handles physical keyboards. **Session.swift** coordinates input, fixed steps, audio and local rewards. **Interface.swift** draws the controls and menus.
 
