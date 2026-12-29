@@ -10,7 +10,7 @@ contents="$stage/$app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources"
 swiftc -module-cache-path .build/modules -parse-as-library -swift-version 5 -Osize \
     Tidefall/*.swift -o "$contents/MacOS/Tidefall"
-for source in Tidefall/Resources/Art/*; do
+for source in Tidefall/Resources/Art/* Tidefall/Water.metal; do
     cp -c "$source" "$contents/Resources/" || cp "$source" "$contents/Resources/"
 done
 cat > "$contents/Info.plist" <<'PLIST'

@@ -70,6 +70,14 @@ struct Checks {
             _ = surface.step(1.0/120,gear:b)
         }
         precondition(surface.distance >= 94 && !surface.finished)
+        precondition(surface.jumpWindow)
+        var steeredClear = surface
+        steeredClear.x = 5
+        precondition(!steeredClear.jumpWindow)
+        var slowing = surface
+        slowing.distance = 104.7
+        slowing.speed = 4.1
+        precondition(!slowing.jumpWindow, "The jump itself would end this slow ride")
         var flying = surface
         precondition(flying.jump() && !flying.jump())
         for _ in 0..<150 {
@@ -77,7 +85,14 @@ struct Checks {
             _ = flying.step(1.0/120,gear:b)
         }
         precondition(surface.reefs == 1 && flying.reefs == 0 && flying.altitude == 0)
-        precondition(flying.speed > surface.speed)
+        precondition(flying.speed > surface.speed && flying.clearance > 0 && surface.clearance == 0)
+        var tracker = Voyage()
+        for (d, name, remaining) in [(0.0,"Thunder Arch",500), (499.9,"Thunder Arch",1),
+                                     (500,"Ember Reach",500), (1000,"Finish",500), (1500,"Finish",0)] {
+            tracker.distance = d
+            precondition(tracker.nextShore == name && tracker.metresToNext == remaining)
+        }
+        print("PASS reef warning, jump confirmation and distance to the next coast")
         print("PASS power, finish, gear, current chains, reef damage, jump timing and landing")
     }
     @MainActor static func controls(_ defaults: UserDefaults) {

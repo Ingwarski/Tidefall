@@ -15,6 +15,12 @@ private final class Artwork {
     }
     let bays = ["dawn", "storm", "ember"].map { load($0, "jpg") }
     let rider = load("rider", "png"), reef = load("reef", "png")
+    let stacks: [CGImage] = {
+        let atlas = load("stacks", "png")
+        return [(3,102,456), (464,0,419), (896,76,320)].map { x, y, width in
+            atlas.cropping(to: CGRect(x:x, y:y, width:width, height:519-y))!
+        }
+    }()
 }
 
 private extension CGContext {
@@ -39,27 +45,37 @@ private extension CGContext {
     }
 }
 
+struct OceanFrame {
+    let zone: Int
+    let optics, movement, viewport: SIMD4<Float>
+}
+
 struct Seascape: View {
+    static let ocean = OceanRenderer(bays: Artwork.shared.bays)
     let ride: Voyage
     let clock: Double
     let title: Bool
     let tension: Double
     let still: Bool
+    var live = false
 
     var body: some View {
         GeometryReader { geo in
             let scene = Camera(run:ride, time:clock, title:title, tension:tension, quiet:still,
                                w:geo.size.width, h:geo.size.height)
             ZStack {
-                Canvas(opaque:true) { context, _ in
-                    context.withCGContext { scene.coast($0) }
+                if !title, let renderer = Self.ocean {
+                    if live {
+                        OceanLayer(frame:scene.frame, renderer:renderer)
+                    } else if let image = renderer.snapshot(scene.frame, width:Int(geo.size.width*1.5),
+                                                             height:Int(geo.size.height*1.5)) {
+                        Image(decorative:image, scale:1).resizable()
+                    }
+                } else {
+                    Canvas(opaque:true) { context, _ in
+                        context.withCGContext { scene.coast($0) }
+                    }
                 }
-                #if os(iOS)
-                .layerEffect(ShaderLibrary.tidalWater(
-                    .float2(geo.size), .float(scene.horizon), .float(clock.truncatingRemainder(dividingBy:4096)),
-                    .float(ride.distance), .float(ride.x), .float(ride.speed), .float(ride.altitude)),
-                    maxSampleOffset: CGSize(width:26,height:24), isEnabled: !still)
-                #endif
                 Canvas { context, _ in
                     context.withCGContext { scene.draw($0) }
                 }
@@ -93,24 +109,47 @@ private struct Camera {
         return CGPoint(x:center + (x-cameraX)*zoom*ratio/9.6, y:horizon + (tail-horizon)*ratio)
     }
 
+    private var transition: Double {
+        let t = min(1,max(0,(run.distance - Double(run.zone)*500-415)/85))
+        return t*t*(3-2*t)
+    }
+    private var flash: Double {
+        guard !quiet && run.zone == 1 else { return 0 }
+        let t = time.truncatingRemainder(dividingBy: 8.6)
+        return 0.15 * (max(0, 1-abs(t-1.55)*16) + max(0, 1-abs(t-1.8)*8))
+    }
+    var frame: OceanFrame {
+        OceanFrame(zone:run.zone,
+            optics:SIMD4(Float(w),Float(h),Float(horizon),Float(tail)),
+            movement:SIMD4(Float(run.distance),Float(cameraX),Float(zoom),Float(time.truncatingRemainder(dividingBy:4096))),
+            viewport:SIMD4(Float(run.zone),Float(transition),quiet ? 0.4 : 1,Float(flash)))
+    }
     func coast(_ c: CGContext) {
         c.interpolationQuality = .high
-        let current = run.zone
-        let blend = min(1, max(0, (run.distance - Double(current)*500-415)/85))
-        backdrop(c, current)
-        if current < 2, blend > 0 {
+        backdrop(c, run.zone)
+        if run.zone < 2, transition > 0 {
             c.saveGState()
-            c.setAlpha(blend*blend*(3-2*blend))
-            backdrop(c, current+1)
+            c.setAlpha(transition)
+            backdrop(c, run.zone+1)
             c.restoreGState()
         }
-        if !quiet && current == 1 {
-            let t = time.truncatingRemainder(dividingBy: 8.6)
-            let glow = max(0, 1-abs(t-1.55)*16) + max(0, 1-abs(t-1.8)*8)
-            if glow > 0 {
-                c.color(0.72,0.86,1,0.15*glow)
-                c.fill(CGRect(x:0,y:0,width:w,height:h))
+        if !title {
+            // A non-Metal device still gets distance-anchored crests in perspective.
+            for i in 0..<640 {
+                let n = Double(i)
+                let u = n*29.31 - run.distance + time*0.76
+                let depth = u - floor((u+3.4)/42)*42
+                let loc = project(25*sin(n*135.8),depth)
+                let unit = zoom/(9.6+depth)
+                guard loc.x > -unit, loc.x < w+unit else { continue }
+                let alpha = 0.09 + 0.05*cos(n*139.6+time*2.7)
+                c.color(0.74,0.88,0.93,alpha)
+                c.oval(loc.x, loc.y, (0.58+0.47*sin(n*98.4))*unit, unit*0.021)
             }
+        }
+        if flash > 0 {
+            c.color(0.72,0.86,1,flash)
+            c.fill(CGRect(x:0,y:0,width:w,height:h))
         }
     }
 
@@ -118,7 +157,7 @@ private struct Camera {
         let plate = art.bays[zone]
         let waterline = [0.562,0.535,0.517][zone]
         let approach = max(0,run.distance-Double(zone)*500)/500
-        let f = 1.036 + (quiet ? 0 : approach*0.16)
+        let f = title ? 1.036 : 1.055 / (1 - approach*0.315)
         let width = max(w,h*(title ? 1.83 : 1.66))*f
         let bias = zone == 0 ? 0.66 : 0.42
         let x = (w-width)*bias - cameraX*w*0.0025
@@ -138,6 +177,7 @@ private struct Camera {
     func draw(_ c: CGContext) {
         c.saveGState()
         if !quiet, run.impact > 0.3 { c.translateBy(x:sin(time*94)*h*run.impact*0.01, y:0) }
+        if !title { shoreline(c) }
         drift(c)
         if !quiet { flight(c) }
         if !title {
@@ -177,6 +217,59 @@ private struct Camera {
             c.fill(CGRect(x:0,y:0,width:w,height:h))
         }
         c.restoreGState()
+    }
+
+    // Place each stack once in the world. Near the board its base moves down
+    // and outward, while the skyline behind it approaches much more slowly.
+    private func shoreline(_ c: CGContext) {
+        let first = Int(run.distance / 23)
+        for i in stride(from:first+9, through:first, by:-1) {
+            let n = Double(i)
+            let side = i.isMultiple(of:2) ? 1.0 : -1.0
+            let worldZ = n*23 + 9 + 7*sin(3.78*n)
+            let z = worldZ - run.distance
+            guard z > -2 && z < 183 else { continue }
+            let coast = min(2,Int(worldZ/500))
+            let t = Int(11+10*cos(n*16.4)) % 5
+            let type = [[0,0,2,1,0], [1,2,1,0,2], [2,2,0,2,1]][coast][t]
+            let width = 17.4 + 5.3*cos(n*6.9)
+            let height = width * [0.47,1.13,0.96][type] * (1+0.24*cos(n*23.01))
+            let x = side * (29 + width*0.5 + 8.5*sin(n*4.07))
+            let origin = project(x,z)
+            let scale = zoom/(9.6+z)
+            guard origin.x + width*scale > 0, origin.x - width*scale < w else { continue }
+            let mist = max(0,min(1,(183-z)/128))
+            c.saveGState()
+            c.translateBy(x:origin.x, y:origin.y)
+            c.scaleBy(x:scale * (sin(n*1.86) < 0 ? -1 : 1), y:scale)
+            let image = art.stacks[type]
+            c.setAlpha(0.27*mist)
+            c.color(0.01,0.055,0.058,0.8)
+            c.oval(0,0.16,width*0.56,width*0.041)
+            // The reflection is split into short broken bands on the swell.
+            c.saveGState()
+            c.scaleBy(x:1,y:-0.46)
+            let band = height/10
+            for j in 0..<7 {
+                let a = Double(j)
+                c.saveGState()
+                c.setAlpha((0.38 - 0.052*a)*mist)
+                c.clip(to:CGRect(x:-width*0.6,y:-(a+1)*band,width:width*1.2,height:band))
+                let ripple = sin(n+time*4.7+a*2.3)*width*0.004*(1+a)
+                c.place(image,-width*0.5+ripple,-height,width,height)
+                c.restoreGState()
+            }
+            c.restoreGState()
+            c.setAlpha(mist * (2-mist))
+            c.place(image,-width*0.5, -height+0.045,width,height)
+            for k in 0..<32 {
+                let u = Double(k)
+                let phase = u*1.78 + time*2.8
+                c.color(0.85,0.94,0.94,0.28+0.16*cos(phase))
+                c.oval(width*(u/31-0.5),0.05+0.12*sin(phase),0.42+0.34*sin(9*u),0.044+0.042*sin(u))
+            }
+            c.restoreGState()
+        }
     }
 
     private func rock(_ c: CGContext, _ r: Double, _ danger: Bool, _ reverse: Bool) {

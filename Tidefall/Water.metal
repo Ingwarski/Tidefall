@@ -1,32 +1,122 @@
 #include <metal_stdlib>
-#include <SwiftUI/SwiftUI_Metal.h>
 using namespace metal;
 
-// A projected patch of ocean. Evaluate short and long gravity waves in world space,
-// using the gradient for sun glitter and the displacement for reflected light.
-[[ stitchable ]] half4 tidalWater(float2 p, SwiftUI::Layer coast, float2 size, float horizon,
-                                 float time, float travel, float lateral, float speed, float altitude) {
-    float v = (p.y - horizon) / (size.y - horizon);
-    if (v < 0.012) return coast.sample(p);
-    float depth = 7.15 / max(v, 0.03);
-    float2 xz = float2((p.x - size.x*0.5) / min(size.y*0.99,size.x*0.56) * depth
-                       + lateral*0.73, depth + travel);
-    float4 kx = float4(0.46, -1.3, 2.45, -3.7);
-    float4 kz = float4(1.1, 1.62, 3.15, 6.46);
-    float4 phi = xz.x*kx + xz.y*kz - time * float4(3.5, 4.5, 6.2, 8.4);
-    float4 amp = float4(0.072, 0.036, 0.021, 0.012);
-    float4 slope = cos(phi)*amp;
-    float2 grad = float2(dot(kx,slope),dot(kz,slope));
-    float height = dot(amp,sin(phi));
-    float mask = smoothstep(0.035, 0.35, v);
-    float2 d = mask * min(size.y,900.0) * float2(grad.x*0.028, height*0.054 + grad.y*0.012);
-    float2 uv = clamp(p + d, float2(0.7),size-0.7);
-    half4 base = coast.sample(uv);
-    float3 norm = normalize(float3(-grad.x,1.0,-grad.y));
-    float3 eye = normalize(float3(-xz.x+lateral*0.73,3.9+altitude*0.45,-depth));
-    float shine = pow(saturate(dot(reflect(-eye,norm),normalize(float3(0.28,0.33,1.0)))),92.0);
-    float3 color = float3(base.rgb)*(1.0+mask*grad.y*0.46);
-    color += float3(0.96,0.87,0.72)*shine*mask*0.46;
-    color += float3(0.09,0.19,0.20)*smoothstep(0.17,0.24,grad.y)*mask*speed/38.0;
-    return half4(half3(color), 1.0h);
+struct OceanFrame {
+    float4 optics;    // width, height, horizon and board waterline in points
+    float4 movement;  // metres travelled, camera X, focal length, seconds
+    float4 viewport;  // shore index, transition, wave strength, lightning
+};
+
+struct Ray {
+    float4 position [[position]];
+    float2 uv;
+};
+
+vertex Ray tidalTriangle(uint id [[vertex_id]]) {
+    float2 uv = float2(id == 1 ? 2.0 : 0.0, id == 2 ? 2.0 : 0.0);
+    return {float4(uv * float2(2,-2) + float2(-1,1), 0, 1), uv};
+}
+
+constexpr sampler photo(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::linear);
+
+// Horizontal position and distance measured on the ocean plane. A crest at
+// fixed world Z gets closer, wider and lower on screen as the board passes.
+struct Sea {
+    float2 position;
+    float2 slope;
+    float fade;
+    float depth;
+};
+
+static Sea surface(float2 p, constant OceanFrame &f) {
+    float height = f.optics.w - f.optics.z;
+    float d = min(400.0,9.6 * height / max(p.y - f.optics.z, 0.01));
+    float2 xz = float2((p.x - 0.5*f.optics.x) * d/f.movement.z + f.movement.y,
+                       d - 9.6 + f.movement.x);
+    float t = f.movement.w;
+    // Deep-water dispersion, with a shorter cross swell to break up the long crests.
+    float4 kx = float4(0.51, -1.63, 2.4, -4.12);
+    float4 kz = float4(1.17, 1.8, 3.22, 6.56);
+    float4 phase = xz.x*kx + xz.y*kz - t*float4(3.54,4.88,6.28,8.72);
+    float4 amp = float4(0.072,0.035,0.019,0.008);
+    float4 slope = cos(phase) * amp;
+    float2 grad = float2(dot(slope,kx), dot(slope,kz));
+    float swell = dot(sin(phase),amp);
+    float strength = f.viewport.z;
+    float fade = smoothstep(0.045,0.31,(p.y-f.optics.z)/height);
+    // First-order intersection of the view ray with the displaced surface.
+    xz.y -= strength * swell * min(8.0, d * f.movement.z / (9.6*height));
+    return {xz, grad*strength, fade, d};
+}
+
+static float2 fold(float2 p) {
+    return 1.0 - abs(fract(p * 0.5)*2.0 - 1.0);
+}
+
+// Reuse fine wave detail from the water portion of a coast texture. Removing
+// the low frequencies keeps the sun and the shore lighting out of the tiling.
+static float ripple(texture2d<float> coast, float2 coord, float lod) {
+    float2 uv = fold(coord) * float2(0.88,0.29) + float2(0.06,0.70);
+    float3 small = coast.sample(photo,uv,level(lod)).rgb;
+    float3 broad = coast.sample(photo,uv,level(lod + 3.65)).rgb;
+    return dot(small-broad,float3(0.23,0.53,0.24));
+}
+
+static float3 bay(texture2d<float> coast, float2 p, constant OceanFrame &f, Sea sea, int zone) {
+    float2 size = f.optics.xy;
+    float horizon = f.optics.z;
+    float waterline = zone == 0 ? 0.562 : (zone == 1 ? 0.535 : 0.517);
+    float travel = clamp((f.movement.x - float(zone)*500.0)/500.0, 0.0, 1.0);
+    // Perspective approach to the distant skyline. Near islands are projected
+    // individually in the same world as the surfer and the reefs.
+    float magnify = 1.0/(1.0 - travel*0.315);
+    float width = max(size.x,size.y*1.66) * 1.055 * magnify;
+    float anchor = zone == 0 ? 0.54 : (zone == 1 ? 0.58 : 0.43);
+    float x = (p.x - (size.x-width)*anchor + f.movement.y*size.x*0.003) / width;
+    float skyHeight = max(horizon+1.0,size.y * waterline * 0.93 * magnify);
+    float y = p.y - horizon;
+    if (y <= 0) {
+        return coast.sample(photo,float2(x, waterline*(1.0+y/skyHeight)),level(0.0)).rgb;
+    }
+
+    float v = y / (size.y - horizon);
+    float2 original = float2(x,waterline+(1.0-waterline)*v);
+    float2 at = sea.position;
+    float t = f.movement.w;
+    float lod = clamp(log2(sea.depth*0.082),0.0,4.0);
+    float chop = ripple(coast, float2(at.x + 0.17*at.y, at.y - at.x*0.03 - t*0.82)
+                              * float2(0.023,0.077),lod);
+    float detail = ripple(coast, float2(at.x - 0.27*at.y + 12.2, at.y + 0.09*at.x + t*0.57)
+                                * float2(0.048,0.133),lod+0.28);
+    // The long cross-swell remains legible in the dark water under the volcano.
+    float wave = chop*0.91 + detail*0.44 + sea.slope.y*0.23;
+    float2 slope = sea.slope + float2(detail*0.43, wave*0.65);
+    // Broad reflection field follows the sun. All fine structure, including its
+    // bright highlights, comes from the surface passing underneath the camera.
+    float2 reflected = original + slope * float2(0.20,0.40) * sea.fade;
+    reflected.y = clamp(reflected.y,waterline + 0.006 * sea.fade,0.995);
+    float3 light = coast.sample(photo,reflected,level(4.35*sea.fade)).rgb;
+    float3 tint = zone == 2 ? float3(1.1,0.86,0.69) : float3(0.78,1.04,1.15);
+    float sun = zone == 0 ? 0.655 : (zone == 1 ? 0.504 : 0.59);
+    float path = exp(-abs(x + slope.x*0.29 - sun)*18.0);
+    float sparkle = smoothstep(0.055,0.225,wave - slope.y*0.09);
+    float3 specular = zone == 2 ? float3(1.0,0.40,0.12) :
+                       (zone == 0 ? float3(1.0,0.84,0.61) : float3(0.88,0.95,1.0));
+    float3 color = light * (1.0 + sea.fade * sea.slope.y * 0.69);
+    color += sea.fade * (tint * wave * 0.89 + specular * path * sparkle * 0.92);
+    color += float3(0.51,0.74,0.73) * smoothstep(0.24,0.37,wave + 0.4*sea.slope.y) * sea.fade;
+    return saturate(color);
+}
+
+fragment float4 tidalWater(Ray ray [[stage_in]], constant OceanFrame &f [[buffer(0)]],
+                           texture2d<float> current [[texture(0)]], texture2d<float> next [[texture(1)]]) {
+    float2 p = ray.uv * f.optics.xy;
+    Sea sea = {};
+    if (p.y > f.optics.z) sea = surface(p,f);
+    int zone = int(f.viewport.x);
+    float3 color = bay(current,p,f,sea,zone);
+    if (zone < 2 && f.viewport.y > 0) {
+        color = mix(color,bay(next,p,f,sea,zone+1),f.viewport.y);
+    }
+    return float4(mix(color,float3(0.72,0.86,1),f.viewport.w),1);
 }

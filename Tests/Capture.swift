@@ -32,12 +32,19 @@ enum Capture {
         s.clock = 1.8
         s.ride.distance = 72
         s.ride.passed = Voyage.course.prefix(while:{$0.z<=72}).count
+        s.ride.vertical = 0
         s.ride.time = 2
         frame("Steering",720,360)
         s.ride.time = 6
         s.ride.x = -2
         s.ride.boost = 0
         frame("Run")
+        s.ride.distance = 94
+        s.ride.x = 0
+        s.ride.passed = Voyage.course.prefix(while:{$0.z<=94}).count
+        precondition(s.ride.jumpWindow)
+        frame("Reef",720,360)
+        s.ride.x = -2
         s.ride.distance = 542
         s.ride.passed = Voyage.course.prefix(while:{$0.z<=542}).count
         s.ride.altitude = 1.35

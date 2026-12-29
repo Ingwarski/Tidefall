@@ -1,0 +1,84 @@
+import SwiftUI
+
+@main
+enum MotionChecks {
+    static let width = 640, height = 360
+
+    @MainActor static func frame(_ distance: Double) -> [UInt8] {
+        var ride = Voyage()
+        ride.time = 8
+        ride.distance = distance
+        ride.speed = 25
+        ride.passed = Voyage.course.count // Hide pickups, reefs and other course markers.
+        let view = Seascape(ride: ride, clock: 8, title: false, tension: 0, still: false)
+            .frame(width: CGFloat(width), height: CGFloat(height))
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 1
+        let image = renderer.cgImage!
+        let bitmap = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                               bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
+                               bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+        bitmap.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return withExtendedLifetime(bitmap) {
+            let pixels = bitmap.data!.assumingMemoryBound(to: UInt8.self)
+            return Array(UnsafeBufferPointer(start: pixels, count: width * height))
+        }
+    }
+
+    // Track textured patches by their best local match. Ignore subtle brightness
+    // changes and patches that match about as well without moving.
+    static func matches(_ a: [UInt8], _ b: [UInt8], side: Int, water: Bool) -> (forward: Int, reverse: Int) {
+        var forward = 0, reverse = 0
+        let rows = water ? 246...314 : 62...170
+        for y in stride(from: rows.lowerBound, through: rows.upperBound, by: 16) {
+            for x in stride(from: 50, through: 210, by: 20) {
+                let origin = y * width + (side < 0 ? x : width - x)
+                func error(_ shift: Int) -> Int {
+                    var sum = 0
+                    for row in -3...3 {
+                        let start = origin + row * 2 * width
+                        for col in -3...3 {
+                            let i = start + col * 2
+                            sum += abs(Int(a[i]) - Int(b[i + shift]))
+                        }
+                    }
+                    return sum
+                }
+                let stationary = error(0)
+                guard stationary > 49 * 3 else { continue }
+                var best = stationary, direction = 0
+                for dy in -14...14 {
+                    for dx in -26...26 {
+                        let score = error(dy * width + dx)
+                        if score < best {
+                            best = score
+                            direction = water ? dy : dx * side
+                        }
+                    }
+                }
+                guard best * 4 < stationary * 3 else { continue }
+                if direction > 0 { forward += 1 }
+                if direction < 0 { reverse += 1 }
+            }
+        }
+        return (forward, reverse)
+    }
+
+    @MainActor static func main() {
+        precondition(Seascape.ocean != nil, "Motion checks require the Metal ocean pipeline")
+        for distance in [72.0, 627, 1183] {
+            let a = frame(distance)
+            precondition(a == frame(distance), "Repeated render changed while motion was frozen")
+            let water = frame(distance + 0.55)
+            let shore = frame(distance + 6)
+            for side in [-1, 1] {
+                let waves = matches(a, water, side: side, water: true)
+                let coast = matches(a, shore, side: side, water: false)
+                print("Metres", distance, "side", side, "downward water", waves, "outward shore", coast)
+                precondition(waves.forward >= 6 && waves.forward > waves.reverse * 2, "Water should flow down past the rider")
+                precondition(coast.forward >= 3 && coast.forward > coast.reverse, "Shore should move away from the centre")
+            }
+        }
+        print("PASS repeatable render, downward water flow and outward shore motion on both sides")
+    }
+}

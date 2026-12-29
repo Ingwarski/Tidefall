@@ -82,10 +82,24 @@ struct Voyage {
 
     var distance = 0.0, speed = 0.0, x = 0.0, target = 0.0, lateral = 0.0
     var altitude = 0.0, vertical = 0.0, time = 0.0
+    var clearance = 0.0
     var impact = 0.0, boost = 0.0, splash = 0.0, glint = 0.0
     var earned = 0, chain = 0, longest = 0, reefs = 0, passed = 0
     var finished = false
     var zone: Int { min(2, Int(distance/500)) }
+    var nextShore: String { zone + 1 < Self.shores.count ? Self.shores[zone+1] : "Finish" }
+    var metresToNext: Int { Int(ceil(Double(zone+1)*500 - distance)) }
+    // At 6.8 m/s vertical speed the board clears a reef after about 0.17 s
+    // and drops below it again at 0.89 s. Leave a margin for deceleration.
+    var jumpWindow: Bool {
+        guard !finished, altitude == 0, vertical == 0, speed > 4.6 else { return false }
+        for mark in Self.course[passed...] {
+            let ahead = mark.z - distance
+            if ahead > 0.78*(speed - 1.4) { break }
+            if mark.kind == .reef && ahead >= 0.2*speed && abs(x-mark.x) < mark.size+0.36 { return true }
+        }
+        return false
+    }
     var arrived: Bool { distance >= Self.goal }
     var haul: Int { earned + Int(distance / 45) + (arrived ? 25 : 0) }
     var speedKPH: Int { Int((speed * 3.6).rounded()) }
@@ -113,6 +127,7 @@ struct Voyage {
         var cues = [Signal]()
         time += dt
         impact = max(0, impact-dt)
+        clearance = max(0,clearance-dt)
         boost = max(0, boost-dt)
         splash = max(0, splash-dt)
         glint = max(0, glint-dt)
@@ -154,7 +169,11 @@ struct Voyage {
                     earned += min(chain, 4)
                     cues.append(.current)
                 } else { chain = 0 }
-            case .reef where error < m.size+0.36 && altitude < 0.94:
+            case .reef where error < m.size+0.36:
+                if altitude >= 0.94 {
+                    clearance = 1.05
+                    break
+                }
                 impact = 0.65
                 chain = 0
                 reefs += 1

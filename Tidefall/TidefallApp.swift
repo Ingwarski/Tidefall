@@ -32,8 +32,12 @@ struct TidefallApp: App {
     }
 
     private var game: some View {
-        TidefallView(game:session)
-            .onAppear { session.keyboard.connect(to: session) }
+        TidefallView(game:session, live:true)
+            .onAppear {
+                session.keyboard.connect(to: session)
+                // Compile the Mac shader and prepare textures before the first launch.
+                _ = Seascape.ocean
+            }
             .onDisappear { session.keyboard.disconnect(from: session) }
             .onReceive(frames) { _ in session.advance(to:ProcessInfo.processInfo.systemUptime) }
             .onChange(of:phase) { _,p in session.active(p == .active) }

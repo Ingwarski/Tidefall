@@ -18,6 +18,8 @@ Using the Mac preview or an external keyboard on iPhone or iPad? Hold **Space** 
 
 With touch or a mouse, hold the launch button until the bar turns turquoise, then release. Drag sideways on the water to steer. Tap, click or flick upward to jump a reef. Aim to land on the turquoise chevrons. Flying over one costs you its boost.
 
+Follow the amber trails through **Fern Strait**, **Thunder Arch** at 500 m and **Ember Reach** at 1,000 m. This is one continuous crossing. The counter at bottom left shows the distance to the next region or the 1,500 m finish. If you stay on a collision course, the reef prompt marks a good time to jump. Steering around the rocks keeps the board low for the next current.
+
 Amber rewards let you strengthen the sling, reduce drag on the hull or fit a faster-turning fin. Pause to bank a partial ride. Best distance, amber, gear and preferences stay on the device. Interrupted runs pause while the app remains in memory.
 
 ![Following an amber trail](Preview/Run.jpg)
@@ -37,15 +39,16 @@ The [iOS workflow](.github/workflows/ios.yml) is set up for public main-branch p
 On a Mac with current Swift command-line tools, run these scripts from the repository root.
 
 - `bash Tests/check.sh` exercises keyboard and touch controls, the course, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
-- `bash Tests/capture.sh` renders eleven fixed screen states in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
+- `bash Tests/motion.sh` checks the Metal renderer on a Mac with a GPU. It holds time still, changes distance and measures the direction of water and shoreline movement in all three regions.
+- `bash Tests/capture.sh` renders twelve fixed screen states in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
 - `bash Tests/preview.sh` builds **Tidefall Preview.app** for the current Mac. Move any previous preview aside before rebuilding.
 
-The macOS preview shares the SwiftUI game code. It omits the iOS Metal water shader and haptics. The simulator and real hardware are still needed to qualify touch response, frame pacing, speaker mix and interruptions. The generated `.build` directory and local preview app are disposable after testing.
+The Mac preview uses the same SwiftUI game and Metal ocean as iOS. It compiles the bundled shader while the harbor is showing. Haptics are available on supported iOS hardware. The simulator and real hardware are still needed to qualify touch response, frame pacing, speaker mix and interruptions. The generated `.build` directory and local preview app are disposable after testing.
 
 ## Inside the game
 
 - **Voyage.swift** runs the physics in 1/120-second steps. A shared course supplies both projected artwork and collision checks.
-- **Seascape.swift** combines perspective-projected sprites with [original generated panoramas](ART.md), moving flocks, spray and camera motion. **Water.metal** computes surface normals and shifting reflections.
+- **Seascape.swift** projects [sea stacks, reefs and distant panoramas](ART.md) at different depths. **OceanRenderer.swift** and **Water.metal** project the view onto the waves. The water texture moves with board travel and steering, while wind ripples evolve over time.
 - **Instrument.swift** creates the musical notes and effects in memory. The pulse follows speed, the harmony changes along the coast, and amber pickups and current chains play additional notes. The mix responds to the board's turn and height. Music, effects and haptics have independent controls.
 - **Keyboard.swift** handles physical keyboards. **Session.swift** coordinates input, fixed steps, audio and local rewards. **Interface.swift** draws the controls and menus.
 

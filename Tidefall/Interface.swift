@@ -137,11 +137,12 @@ private struct Helm: View {
 
 struct TidefallView: View {
     @ObservedObject var game: Session
+    var live = false
     @Environment(\.accessibilityReduceMotion) var reduced
     var body: some View {
         ZStack {
             Color.ink.ignoresSafeArea()
-            Seascape(ride:game.ride,clock:game.clock,title:game.isTitle,tension:game.tension,still:reduced)
+            Seascape(ride:game.ride,clock:game.clock,title:game.isTitle,tension:game.tension,still:reduced,live:live)
                 .ignoresSafeArea()
             if game.screen == .harbor || game.screen == .drawing {
                 LinearGradient(stops:[.init(color:.black.opacity(0.57),location:0),
@@ -230,7 +231,8 @@ struct TidefallView: View {
                 Spacer()
                 HStack(alignment:.bottom) {
                     VStack(alignment:.leading,spacing:8) {
-                        Text(Voyage.shores[ride.zone]).font(.system(size:15,weight:.semibold))
+                        Text("\(ride.zone+1)/3  ·  \(Voyage.shores[ride.zone])")
+                            .font(.system(size:15,weight:.semibold))
                         ZStack(alignment:.leading) {
                             Capsule().fill(.white.opacity(0.33))
                             Capsule().fill(Color.gold).frame(width:160*ride.distance/Voyage.goal)
@@ -238,6 +240,8 @@ struct TidefallView: View {
                                 Circle().frame(width:6,height:6).offset(x:160*Double(n)/3-3)
                             }
                         }.frame(width:160,height:4)
+                        Text("\(ride.nextShore) in \(ride.metresToNext) m")
+                            .font(.system(size:13,weight:.medium).monospacedDigit())
                     }.shadow(color:.black,radius:3)
                     Spacer()
                     if ride.chain > 0 {
@@ -250,9 +254,9 @@ struct TidefallView: View {
                     // Reserve only the pause target. The rest of the HUD passes drags to the board.
                     RoundControl(symbol:"pause.fill",name:"Pause",action:game.pause).padding(pad)
                 }
-            if ride.time < 5.5 || ride.impact > 0 {
-                let hint = game.hasKeyboard ? "← → or A/D   ·   Space jumps   ·   Esc pauses" : "Drag to steer    ·    Tap to jump"
-                Text(ride.impact > 0 ? "Reef hit · Speed lost" : hint)
+            if let hint = rideHint(ride) {
+                Text(hint)
+                    .foregroundStyle(ride.jumpWindow ? Color.gold : (ride.clearance > 0 ? .aqua : .pearl))
                     .lineLimit(1).minimumScaleFactor(0.75)
                     .font(.system(size:14,weight:.semibold))
                     .padding(.vertical,9).padding(.horizontal,16).background(Color.ink.opacity(0.73),in:Capsule())
@@ -260,6 +264,16 @@ struct TidefallView: View {
                     .position(x:size.width/2,y:pad+22).allowsHitTesting(false)
             }
         }.frame(width:size.width,height:size.height)
+    }
+
+    private func rideHint(_ ride: Voyage) -> String? {
+        if ride.impact > 0 { return "Reef hit · Speed lost" }
+        if ride.clearance > 0 { return "Reef cleared" }
+        if ride.jumpWindow { return game.hasKeyboard ? "Reef ahead  ·  Press Space" : "Reef ahead  ·  Tap to jump" }
+        if ride.time < 5.5 {
+            return game.hasKeyboard ? "← → or A/D   ·   Space jumps   ·   Esc pauses" : "Drag to steer    ·    Tap to jump"
+        }
+        return nil
     }
 
     private func panel(_ size: CGSize) -> some View {
