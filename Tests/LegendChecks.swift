@@ -28,7 +28,7 @@ extension Checks {
             if level.rawValue == 4 {
                 precondition(book.stampCount == 11 && !book.equip(.eclipse) && book.legend == .lantern)
             }
-            run.treasure = true
+            run.crystals.insert(1)
             precondition(book.award(run) == [.treasure] && book.award(run).isEmpty)
             if level.rawValue == 4 {
                 precondition(book.stampCount == 12 && book.equip(.eclipse) && book.bank == 0)
@@ -123,13 +123,13 @@ extension Checks {
         _ = crash.step(dt,gear:gear)
         precondition(crash.crash == .reef && crash.trickCount == 0 && crash.earned == 0 && !crash.canTrick)
 
-        let cave = Passage(.coast)
-        var edge = start(Passage.entry-0.05,cave.mouth+2.2)
+        let cave = Passage(.coast,index:1)
+        var edge = start(cave.entry-0.05,cave.mouth+2.2)
         _ = edge.step(dt,gear:gear)
         precondition(edge.enteredCave == lantern)
-        var tunnel = start(Passage.entry-70,cave.mouth)
+        var tunnel = start(cave.entry-70,cave.mouth)
         precondition(tunnel.caveVisible == lantern)
-        tunnel = start(Passage.entry-0.05,cave.mouth)
+        tunnel = start(cave.entry-0.05,cave.mouth)
         precondition(tunnel.caveVisible && tunnel.step(dt,gear:gear).contains(.breach) && tunnel.underground)
         var crystals = 0
         for _ in 0..<600 {
@@ -142,9 +142,9 @@ extension Checks {
                 let amber = signals.filter { $0 == .amber }.count
                 precondition(tunnel.earned-before-amber == (lantern ? 120 : 60))
             }
-            if tunnel.distance >= Passage.exit || tunnel.finished { break }
+            if tunnel.distance >= cave.exit || tunnel.finished { break }
         }
-        precondition(tunnel.distance >= Passage.exit && !tunnel.underground && tunnel.treasure && crystals == 1)
+        precondition(tunnel.distance >= cave.exit && !tunnel.underground && tunnel.treasure && crystals == 1)
     }
 
     @MainActor private static func clubControls(_ defaults: UserDefaults) {
@@ -214,7 +214,7 @@ extension Checks {
             }
             precondition(s.ride.trickCount == 3)
             // The cave crossing is exercised above. Isolate banking and retry here.
-            s.ride.treasure = true
+            s.ride.crystals.insert(1)
             let before = s.book.bank, base = s.ride.haul
             s.pause()
             s.bankRun()

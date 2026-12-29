@@ -227,7 +227,8 @@ struct Voyage {
     var board = Legend.classic
     var peril = PerilRun()
     var nearMisses = 0, trickCount = 0
-    var charged = false, enteredCave = false, treasure = false
+    var charged = false
+    var enteredCaves = Set<Int>(), crystals = Set<Int>()
     var toast = "", toastTime = 0.0, burstTime = 0.0
     var trick: Trick?
     var trickStart = 0.0

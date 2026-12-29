@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p .build
 swiftc -swift-version 5 -parse-as-library -module-cache-path .build/modules \
-    Tidefall/{Voyage,Channels,Expedition,Ghost,Peril,Legends,Instrument,Keyboard,Session}.swift Tests/{Checks,KeyboardChecks,IceChecks,AirChecks,SurfChecks,BoardChecks,CrashChecks,SpeedRideChecks,PerilChecks,GhostChecks,LegendChecks,PassageChecks}.swift -o .build/checks
+    Tidefall/{Voyage,Channels,Expedition,Ghost,Peril,Legends,Instrument,TideScore,Keyboard,Session}.swift Tests/{Checks,KeyboardChecks,IceChecks,AirChecks,SurfChecks,BoardChecks,CrashChecks,SpeedRideChecks,PerilChecks,GhostChecks,LegendChecks,PassageChecks}.swift -o .build/checks
 .build/checks
 plutil -lint Tidefall/PrivacyInfo.xcprivacy Tidefall.xcodeproj/{project.pbxproj,Launch.plist}
 for path in Tidefall/Resources/Art/{dawn,storm,ember,fjord,vault,aurora,mangrove,canyon,ruins,tempest,geode,caldera,frost,comet}.jpg Tidefall/Resources/Art/{rider,reef,stacks,bergs,giants,hazards,aerials,islands,barriers}.png Tidefall/Assets.xcassets/AppIcon.appiconset/Tidefall.png; do

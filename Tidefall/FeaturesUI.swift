@@ -65,8 +65,9 @@ extension TidefallView {
     }
 
     private func challengeHint(_ v: Voyage, short: Bool) -> some View {
+        let cave = v.passage
         let approaching = v.caveVisible
-        let gap = (approaching ? v.passage.mouth : v.passage.crystal)-v.x
+        let gap = (approaching ? cave.mouth : cave.crystal)-v.x
         let guide = abs(gap) <= v.caveRadius ? "Hold steady" : (gap < 0 ? "← Left" : "Right →")
         let jump = game.hasKeyboard ? "Space" : "Jump"
         let tint: Color = v.caveJump ? .gold : (v.peril.danger > 0.64 ? .orange : .aqua)
@@ -79,11 +80,14 @@ extension TidefallView {
                         Capsule().fill(tint).frame(width:g.size.width*v.peril.danger)
                     }
                 }.frame(height:4)
-            } else if v.distance < Passage.gem {
-                let title = v.caveJump ? "Cave  ·  " + jump : (approaching ? "Secret passage" : "Cave crystal")
+            } else if cave.entry-v.distance > 40 {
+                let arrow = gap < 0 ? "←" : "→"
+                Label("\(cave.name)  ·  \(Int(ceil(cave.entry-v.distance))) m  \(arrow)",systemImage:"diamond.fill")
+            } else if v.distance < cave.gem {
+                let title = v.caveJump ? "Cave \(cave.index+1)  ·  " + jump : (approaching ? cave.name : "Crystal \(cave.index+1)")
                 Label(title + "  ·  " + guide,systemImage:"diamond.fill")
             } else {
-                Text(v.treasure ? "Crystal recovered" : "Back to open water")
+                Text(v.crystals.contains(cave.index) ? "Crystal recovered" : "Back to open water")
             }
         }
         .lineLimit(1).minimumScaleFactor(0.74).font(.system(size:13,weight:.semibold))
@@ -94,7 +98,7 @@ extension TidefallView {
     @ViewBuilder func exploits(_ v: Voyage, compact: Bool) -> some View {
         let counts = [v.trickCount > 0 ? "\(v.trickCount) " + (v.trickCount == 1 ? "trick" : "tricks") : "",
                       v.nearMisses > 0 ? "\(v.nearMisses) " + (v.nearMisses == 1 ? "close pass" : "close passes") : "",
-                      v.treasure ? "Cave crystal" : "",
+                      v.treasure ? "\(v.crystals.count)/\(Passage.count) crystals" : "",
                       v.peril.escapes > 0 ? "\(v.peril.escapes) " + (v.peril.escapes == 1 ? "escape" : "escapes") : ""].filter { !$0.isEmpty }
         if !counts.isEmpty || v.arrived || !v.stamps.isEmpty {
             VStack(spacing:compact ? 2 : 5) {

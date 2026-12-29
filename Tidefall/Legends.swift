@@ -21,7 +21,7 @@ enum Mission: Int, CaseIterable {
     case finish, aerial, treasure
     var name: String { ["Landfall","Air show","Hidden depths"][rawValue] }
     var symbol: String { ["flag.checkered","figure.surfing","diamond.fill"][rawValue] }
-    var detail: String { ["Finish the 1,500 m crossing.", "Land three tricks in one ride.", "Recover the cave crystal."][rawValue] }
+    var detail: String { ["Finish the 1,500 m crossing.", "Land three tricks in one ride.", "Recover any of the three crystals."][rawValue] }
     var bonus: Int { [40,60,80][rawValue] }
     func met(_ ride: Voyage) -> Bool {
         switch self {
@@ -91,15 +91,34 @@ enum Trick: Int, CaseIterable {
 }
 
 struct Passage {
-    static let entry = 690.0, gem = 758.0, exit = 774.0
+    // Odd turns have a single jump slot 13 m before the arch. Each tunnel
+    // ends before the following wildlife crossing, pursuit or finish line.
+    private static let turns = [3,11,23]
+    static var count: Int { turns.count }
+    let index: Int
     let mouth, crystal: Double
-    init(_ level: Level) {
-        // The arch sits outside the normal path to the 710 m current.
-        mouth = level.world.lanes[11] >= 0 ? -5.3 : 5.3
-        crystal = level.world.lanes[12]
+    var turn: Int { Self.turns[index] }
+    var entry: Double { Double(turn * 60 + 30) }
+    var gem: Double { entry + 68 }
+    var exit: Double { entry + 84 }
+    var name: String { ["Jade Grotto","Blue Vault","Ember Arch"][index] }
+    var tint: (Double,Double,Double) { [(0.21,1,0.55),(0.07,0.85,1),(1,0.49,0.16)][index] }
+
+    init(_ level: Level, index: Int) {
+        self.index = index
+        let lanes = level.world.lanes, turn = Self.turns[index]
+        mouth = lanes[turn] >= 0 ? -5.3 : 5.3
+        crystal = lanes[turn+1]
+    }
+    private static let routes = Level.allCases.map { level in
+        turns.indices.map { Passage(level,index:$0) }
+    }
+    static func current(_ level: Level, at distance: Double) -> Passage {
+        let path = routes[level.rawValue-1]
+        return path.first { distance < $0.exit } ?? path[path.count-1]
     }
     func center(at z: Double) -> Double {
-        let t = max(0,min(1,(z-Self.entry)/(Self.gem-Self.entry)))
+        let t = max(0,min(1,(z-entry)/(gem-entry)))
         return mouth + (crystal-mouth)*t
     }
 }
@@ -107,15 +126,23 @@ struct Passage {
 extension Voyage {
     var event: Peril { peril.event }
     var eventIntensity: Double { peril.intensity }
-    var passage: Passage { Passage(level) }
-    var underground: Bool { enteredCave && distance < Passage.exit }
+    var passage: Passage { Passage.current(level,at:distance) }
+    var enteredCave: Bool { enteredCaves.contains(passage.index) }
+    var treasure: Bool { !crystals.isEmpty }
+    var underground: Bool {
+        let cave = passage
+        return enteredCaves.contains(cave.index) && distance >= cave.entry && distance < cave.exit
+    }
     var caveRadius: Double { powered(.lantern) ? 2.6 : 1.8 }
-    var caveVisible: Bool { !finished && distance >= Passage.entry - (powered(.lantern) ? 92 : 50) && distance < Passage.entry }
+    var caveVisible: Bool {
+        let ahead = passage.entry - distance
+        return !finished && ahead > 0 && ahead <= (powered(.lantern) ? 92 : 50)
+    }
     // Steering toward the arch may cross a reef even when the rider is
     // currently lined up with a gap. Give the whole turn a takeoff cue.
     var caveJump: Bool {
         guard caveVisible, altitude == 0, vertical == 0, speed > 4.6 else { return false }
-        let ahead = Self.jumpCenter(11) - distance
+        let ahead = Self.jumpCenter(passage.turn) - distance
         return ahead <= 0.68*(speed-1) && ahead >= 0.2*forwardSpeed
     }
     var treasureValue: Int { powered(.lantern) ? 120 : 60 }
@@ -166,14 +193,14 @@ extension Voyage {
     }
 
     mutating func explore(from previous: Double, dt: Double, cues: inout [Signal]) -> Bool {
-        if previous < Passage.entry && distance >= Passage.entry && abs(x-passage.mouth) <= caveRadius {
-            enteredCave = true
+        let cave = passage
+        if previous < cave.entry && distance >= cave.entry && abs(x-cave.mouth) <= caveRadius {
+            enteredCaves.insert(cave.index)
             cues.append(.breach)
         }
-        if enteredCave && previous < Passage.gem && distance >= Passage.gem &&
-            abs(x-passage.crystal) <= caveRadius {
-            treasure = true
-            reward("Cave crystal",treasureValue)
+        if previous < cave.gem && distance >= cave.gem && enteredCaves.contains(cave.index) &&
+            abs(x-cave.crystal) <= caveRadius && crystals.insert(cave.index).inserted {
+            reward("Crystal \(crystals.count)/\(Passage.count)",treasureValue)
             cues.append(.purchase)
         }
         let prior = event, escaped = peril.escapes

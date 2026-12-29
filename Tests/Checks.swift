@@ -182,6 +182,42 @@ struct Checks {
             precondition(samples.contains(where:{abs($0) > 0.025}))
         }
         print("PASS",clips.count,"instrument and effect buffers with bounded signal and clean endpoints")
+        let score = TideScore()
+        let bars = [4,8,8,16]
+        precondition(score.layers.count == bars.count)
+        var ride = Voyage()
+        ride.launch(1,gear:Journal())
+        let harbor = TideScore.mix(ride,sailing:false)
+        let riding = TideScore.mix(ride,sailing:true)
+        ride.distance = 230
+        ride.enteredCaves.insert(0)
+        let inside = TideScore.mix(ride,sailing:true)
+        precondition(riding.x > harbor.x && riding.y > harbor.y && inside.x < riding.x)
+        precondition(inside.z > riding.z && inside.w > riding.w)
+        for (layer,count) in zip(score.layers,bars) {
+            precondition(layer.format.channelCount == 2 && layer.format.sampleRate == Resonance.rate)
+            precondition(Int(layer.frameLength) == count*4*TideScore.beat)
+            for ch in 0..<2 {
+                let pcm = UnsafeBufferPointer(start:layer.floatChannelData![ch],count:Int(layer.frameLength))
+                precondition(pcm.allSatisfy { $0.isFinite && abs($0) < 1 })
+                precondition(pcm.contains { abs($0) > 0.05 })
+                precondition(abs(pcm.first!-pcm.last!) < 0.012)
+            }
+        }
+        // All volumes are nonnegative and at most one. Check the peak with
+        // any combination of layer gains, including midway through a fade.
+        for channel in 0..<2 {
+            let channels = score.layers.map { $0.floatChannelData![channel] }
+            let lengths = score.layers.map { Int($0.frameLength) }
+            var peak: Float = 0
+            for i in 0..<lengths.max()! {
+                var bound: Float = 0
+                for j in 0..<channels.count { bound += abs(channels[j][i % lengths[j]]) }
+                peak = max(peak,bound)
+            }
+            precondition(peak < 1)
+        }
+        print("PASS four synchronized stereo layers, loop boundaries, mix headroom and cave transition")
     }
     @MainActor static func main() {
         setbuf(stdout,nil)

@@ -272,14 +272,21 @@ enum Capture {
             frame(move.name)
         }
         s.ride = plain
+        position(644,0)
+        precondition(s.ride.caveVisible && !s.ride.caveJump)
+        frame("CaveAhead",568,320)
         position(661,0)
         precondition(s.ride.caveJump)
         frame("CaveCue",568,320)
         position(672,s.ride.passage.mouth)
         frame("Cave")
-        s.ride.enteredCave = true
-        position(741,s.ride.passage.crystal)
-        frame("Crystal")
+        for index in 0..<Passage.count {
+            let cave = Passage(s.ride.level,index:index)
+            s.ride.enteredCaves.insert(index)
+            position(cave.gem-17,cave.crystal)
+            frame("Crystal\(index+1)")
+            if index == 1 { frame("Crystal") }
+        }
         s.ride = plain
         s.ride.night = false
         position(343,s.ride.wakes[0].from)
@@ -300,7 +307,7 @@ enum Capture {
         s.ride.nearMisses = 2
         s.ride.perfectLandings = 2
         s.ride.wakeMetres = 88
-        s.ride.treasure = true
+        s.ride.crystals = [0,1,2]
         s.bankRun()
         frame("Awards",568,320)
         s.harbor()

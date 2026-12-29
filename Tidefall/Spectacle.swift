@@ -129,18 +129,29 @@ extension Camera {
     // Repeated rock arches recede towards the far opening. The tunnel and
     // crystal share the same world-space course as all ordinary obstacles.
     func grotto(_ c: CGContext) {
-        let fade = min(1,(run.distance-Passage.entry)/5,(Passage.exit-run.distance)/8)
+        let cave = run.passage
+        let (r,g,b) = cave.tint
+        let fade = min(1,(run.distance-cave.entry)/5,(cave.exit-run.distance)/8)
         c.saveGState()
-        c.color(0.005,0.03,0.12,0.66*fade)
+        c.color(r*0.12,g*0.07,b*0.12,0.66*fade)
         c.fill(CGRect(x:0,y:0,width:w,height:h))
         c.setAlpha(fade)
         for i in (0...8).reversed() {
-            let z = Passage.entry + 10*Double(i)
+            let z = cave.entry + 10*Double(i)
             let ahead = z-run.distance
             guard ahead > -5 && ahead < 68 else { continue }
-            let anchor = project(run.passage.center(at:z),ahead)
+            let anchor = project(cave.center(at:z),ahead)
             let size = zoom*24/(9.6+ahead)
             c.place(art.hazards[1],anchor.x-size/2,anchor.y-size*0.96,size,size)
+        }
+        // Shafts of cave light graze the walls, leaving the route readable.
+        c.setBlendMode(.screen)
+        for edge in [0.0,w] {
+            let colors = [CGColor(red:r,green:g,blue:b,alpha:0.32),CGColor(red:r,green:g,blue:b,alpha:0)]
+            if let glow = CGGradient(colorsSpace:CGColorSpaceCreateDeviceRGB(),colors:colors as CFArray,locations:nil) {
+                let source = CGPoint(x:edge,y:h*0.5)
+                c.drawRadialGradient(glow,startCenter:source,startRadius:0,endCenter:source,endRadius:w*0.46,options:[])
+            }
         }
         c.restoreGState()
         for i in 0..<72 {
@@ -149,9 +160,9 @@ extension Camera {
             let depth = t-floor(t/44)*44
             let s = zoom/(9.6+depth)
             let side = i.isMultiple(of:2) ? 1.0 : -1.0
-            let loc = project(run.passage.center(at:run.distance+depth)+side*(5+2*sin(n)),depth)
+            let loc = project(cave.center(at:run.distance+depth)+side*(5+2*sin(n)),depth)
             let light = 0.55+0.34*sin(n*8+time*3.4)
-            c.color(0.17,0.92,1,light*fade)
+            c.color(r,g,b,light*fade)
             c.oval(loc.x,loc.y-s*(2.7+2.5*cos(21*n)),0.047*s,0.07*s)
         }
     }
@@ -159,26 +170,28 @@ extension Camera {
     func treasureTrail(_ c: CGContext) {
         c.saveGState()
         defer { c.restoreGState() }
+        let cave = run.passage
+        let (r,g,b) = cave.tint
         if run.caveVisible {
-            let depth = Passage.entry-run.distance
-            let p = project(run.passage.mouth,depth)
+            let depth = cave.entry-run.distance
+            let p = project(cave.mouth,depth)
             let s = zoom/(9.6+depth)
             let width = run.caveRadius*4.1*s
             c.place(art.hazards[1],p.x-width/2,p.y-width*0.96,width,width)
-            c.color(0.02,0.95,0.96,0.48)
+            c.color(r,g,b,0.66)
             c.oval(p.x,p.y,run.caveRadius*s,s*0.29)
-        } else if run.underground && run.distance < Passage.gem {
-            let depth = Passage.gem-run.distance
-            let p = project(run.passage.crystal,depth)
+        } else if run.underground && run.distance < cave.gem {
+            let depth = cave.gem-run.distance
+            let p = project(cave.crystal,depth)
             let s = zoom/(9.6+depth)
             c.translateBy(x:p.x,y:p.y-s*(1.24+0.15*sin(time*4)))
             c.scaleBy(x:s,y:s)
-            c.setShadow(offset:.zero,blur:s*0.68,color:CGColor(red:0,green:1,blue:1,alpha:1))
-            c.color(0.07,0.85,1,1)
+            c.setShadow(offset:.zero,blur:s*0.68,color:CGColor(red:r,green:g,blue:b,alpha:1))
+            c.color(r,g,b,1)
             c.polygon([CGPoint(x:0,y:-1),CGPoint(x:0.54,y:-0.15),CGPoint(x:0,y:1),CGPoint(x:-0.54,y:-0.15)])
             c.color(0.9,1,1,1)
             c.polygon([CGPoint(x:0,y:-1),CGPoint(x:0.54,y:-0.15),CGPoint(x:0,y:0)])
-            c.color(0.15,0.37,0.94,1)
+            c.color(r*0.72,g*0.44,b*0.91,1)
             c.polygon([CGPoint(x:0,y:0),CGPoint(x:0.54,y:-0.15),CGPoint(x:0,y:1)])
         }
     }

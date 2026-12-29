@@ -544,7 +544,7 @@ struct TidefallView: View {
                         tip("wind",game.hasKeyboard ? "After jumping, press J to spin, K to flip or L to grab. Land to score." : "Jump and tap Spin, Flip or Grab before the crest. Land to score.")
                         tip("bolt.fill","Skim within one metre of a tail for amber. Two close passes trigger a boost.")
                         tip("exclamationmark.triangle.fill","Catch currents to escape sharks and disasters before the danger bar fills.")
-                        tip("diamond.fill","Jump toward the arch, clear the hazards inside and line up with the crystal.")
+                        tip("diamond.fill","Three caves per ride. Jump toward each arch and steer to its crystal.")
                         tip("seal.fill",game.hasKeyboard ? "B opens Surf Club. Earn stamps and equip boards." : "Earn stamps and equip boards in Surf Club.")
                         tip("moon.stars.fill",game.hasKeyboard ? "Finish to unlock night rides (N). Race your fastest time (R). A positive split means you lead." : "Finish to unlock Night. Tap the stopwatch to race your ghost. A positive split means you lead.")
                     }

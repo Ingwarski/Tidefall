@@ -15,14 +15,14 @@ Open **Surf Club** at the harbor with **B**. Use **A / D** to switch between boa
 | Classic | Starting board | All 72 gear ranks and their visual upgrades |
 | Surge | 350 amber | Every close pass gives a burst of speed and 24 amber |
 | Kestrel | 550 amber | Land a trick to boost and double its amber |
-| Lantern | 750 amber | Spot the cave 42 m earlier, get a wider target and earn 120 amber for the crystal |
+| Lantern | 750 amber | Spot each cave 42 m earlier, get a wider target and earn 120 amber per crystal |
 | Eclipse | 12 stamps | Combine all three powers on night expeditions |
 
 | Legendary boards | Expedition challenges |
 | --- | --- |
 | ![Board designs and Surf Club prices](Preview/Boards.jpg) | ![Landfall, Air show and Hidden depths](Preview/Challenges.jpg) |
 
-Each crossing has **three stamps**. Finish for 40 amber, land three tricks in a single ride for 60 and find the cave crystal for 80. These are first-time rewards for each course. You keep earned stamps even if you wipe out later. Earlier finishes count toward Eclipse.
+Each crossing has **three stamps**. Finish for 40 amber, land three tricks in a single ride for 60 and recover any one cave crystal for 80. These are first-time rewards for each course. You keep earned stamps even if you wipe out later. Earlier finishes count toward Eclipse.
 
 **Night and ghost races.** Finish a course to unlock its night ride. Press **N** or tap the moon at that harbor. Finish again after updating to record a ghost. Use **R** or the stopwatch to show or hide the fastest run. A positive split means you are ahead. The game saves one fastest replay for each course and lighting mode locally.
 
@@ -35,11 +35,29 @@ Each crossing has **three stamps**. Finish for 40 amber, land three tricks in a 
 - Jump and press **J**, **K** or **L** on the way up, or tap a trick on the screen. Land a spin for 6 amber, a flip for 10 or a grab for 8.
 - Pass within one metre of a tail or trailing tentacle at water level for **12 amber**. The second close pass also gives you a boost. Touching the animal ends the ride.
 - Outrun a shark from **435 to 605 m** and escape a tsunami, an eruption or a collapsing glacier from **1,100 to 1,260 m**. Catch currents to keep the danger bar from filling. Each escape pays 15 amber.
-- Look for the optional rock arch on the far side of the channel. Jump toward it and enter at **690 m**. Clear the hazards inside and line up with the crystal at **758 m** for 60 amber. The passage rejoins the channel at 774 m.
+- Watch for three optional cave entrances. Follow the arrow and jump on the cave cue to clear the approach. Steer toward the crystal inside. You still need to clear reefs and barriers.
 
-| Clearing the cave | Outrunning a shark |
+## Three secret caves per level
+
+Every course has a green, blue and ember-lit passage. Each crystal pays **60 amber** or **120 with Lantern**. Missing one leaves the others available. Collect all three for 180 amber, or 360 with Lantern.
+
+| Passage | Entrance | Crystal | Return to open water |
+| --- | ---: | ---: | ---: |
+| Jade Grotto | 210 m | 278 m | 294 m |
+| Blue Vault | 690 m | 758 m | 774 m |
+| Ember Arch | 1,410 m | 1,478 m | 1,494 m |
+
+| Jade Grotto | Blue Vault | Ember Arch |
+| --- | --- | --- |
+| ![Green light on the walls of Jade Grotto](Preview/Jade.jpg) | ![The crystal in Blue Vault](Preview/Crystal.jpg) | ![An orange crystal before the finish](Preview/EmberArch.jpg) |
+
+## Three Currents
+
+[Listen to a 37-second stereo preview](Preview/Three-Currents.m4a) of the original score. The four layers share a steady beat of about 104 BPM. Drums and bass come forward as you accelerate. In the caves, the beat softens and synth echoes rise over the water.
+
+| The second entrance | Outrunning a shark |
 | --- | --- |
-| ![The crystal ahead in the secret passage](Preview/Crystal.jpg) | ![The shark chase in Fern Strait](Preview/Shark.jpg) |
+| ![The approach to Blue Vault](Preview/BlueVault.jpg) | ![The shark chase in Fern Strait](Preview/Shark.jpg) |
 | **A crocodile at Stormbreak** | **The wave at Firefly Lagoon** |
 | ![A crocodile swims across the course](Preview/Crocodile.jpg) | ![A storm wave breaks on both sides](Preview/Tsunami.jpg) |
 
@@ -198,7 +216,7 @@ On a Mac with current Swift command-line tools, run these scripts from the repos
 
 - `bash Tests/check.sh` exercises keyboard and touch controls, all ten courses, full shortcut and wake runs, precision landing windows, sequential coin pickups at starting and maximum gear ranks, fatal reef, barrier and animal contacts, safe wake edges, shelf timing and rewards, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
 - `Tests/SpeedRideChecks.swift` checks late takeoffs at 38 m/s with a landing boost, then rides each course on the main and gold routes with fully upgraded gear and a 300 ms delay before jumping.
-- `Tests/PassageChecks.swift` rides all ten levels on starter and max gear, follows the cave takeoff cue with a 300 ms delay, lands three tricks, retrieves the crystal and checks the ghost at the finish.
+- `Tests/PassageChecks.swift` rides all ten levels on starter and max gear, follows all three cave cues with a 300 ms reaction delay, lands three tricks, retrieves each crystal and checks the ghost at the finish. Separate runs check missed entrances.
 - `bash Tests/motion.sh` checks the Metal renderer on a Mac with a GPU. It holds time still, changes distance and measures the direction of water and shoreline movement in all 30 regions.
 - `bash Tests/capture.sh` renders harbor, encounter, challenge and results screens in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
 - `bash Tests/preview.sh` builds **Tidefall Preview.app** for the current Mac. Move any previous preview aside before rebuilding.
@@ -211,7 +229,7 @@ The Mac preview uses the same SwiftUI game and Metal ocean as iOS. It compiles t
 - **Voyage.swift** runs the physics in 1/120-second steps. Each course supplies both projected artwork and collision checks.
 - **Legends.swift** handles boards, tricks, caves and stamp rewards. **Peril.swift** tracks pursuit, **Ghost.swift** records the fastest crossings, and **Climate.swift** and **Spectacle.swift** draw the encounters.
 - **Seascape.swift** projects [icebergs, sea stacks, reefs and distant panoramas](ART.md) at different depths. **OceanRenderer.swift** and **Water.metal** project the view onto the waves. The water texture moves with board travel and steering, while wind ripples evolve over time.
-- **Instrument.swift** creates the musical notes and effects in memory. The pulse follows speed, the harmony changes along the coast, and amber pickups and current chains play additional notes. The mix responds to the board's turn and height. Music, effects and haptics have independent controls.
+- **TideScore.swift** synthesizes four stereo loops in memory. **Instrument.swift** starts them together, mixes them with the surf and responds to turns, jumps, amber pickups and current chains. Music, effects and haptics have independent controls.
 - **Keyboard.swift** handles physical keyboards. **Session.swift** coordinates input, fixed steps, audio and local rewards. **Interface.swift** draws the controls and menus.
 
 The game works offline, with no advertising, tracking, accounts or in-app purchases. The [privacy manifest](Tidefall/PrivacyInfo.xcprivacy) declares app-local preferences and elapsed-time measurement under [Apple's API reason categories](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype).
