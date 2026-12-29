@@ -1,7 +1,7 @@
 import Foundation
 
 enum Screen { case harbor, drawing, riding, paused, outfitter, logbook, guide, settings }
-enum Signal: Equatable { case spring, leap, settle, amber, current, rock, landfall, purchase }
+enum Signal: Equatable { case spring, leap, settle, amber, current, rock, landfall, purchase, perfect, shortcut, breach }
 enum Gear: Int, CaseIterable {
     case sling, board, fin, springs, magnet, guardRails
 
@@ -109,18 +109,20 @@ struct Voyage {
     static let course: [Mark] = {
         // Curving strings of amber lead into a current. Each reef leaves a navigable line.
         var list: [Mark] = []
-        let lanes = [0, -4, 3, 5, -2, -5, 1, 5, 0, -4, 2, 5, -3, 0, 4, -4, -1, 5, 2, -5, 0, 4, -3, 3, 0]
+        let lanes = Level.coastLanes
         for i in lanes.indices {
             let z = Double(i * 60)
-            let lane = Double(lanes[i])
-            let from = Double(lanes[max(0, i-1)])
+            let lane = lanes[i]
+            let from = lanes[max(0, i-1)]
             placeCoins(in:&list,turn:i,from:from,to:lane)
             for k in 1...3 {
                 list.append(Mark(.amber, from + (lane-from)*Double(k)/3, z + 8 + 10*Double(k)))
             }
             list.append(Mark(.current, lane, z + 50))
             let side = i % 2 == 0 ? 1.0 : -1.0
-            if i > 0 {
+            if let fork = Fork.coast.first(where: { $0.exit == z+50 }) {
+                list.append(Mark(.reef, fork.goldX, fork.rockZ, Fork.radius-0.36))
+            } else if i > 0 {
                 let blocked = lane == 0 ? side*4 : (abs(lane) >= 3 ? 0 : (lane < 0 ? 4.0 : -4.0))
                 list.append(Mark(.reef, blocked, z + 46, 1.2 + Double(i%3)*0.17))
                 let outer = lane >= 0 ? -6.2 : 6.2
@@ -138,8 +140,7 @@ struct Voyage {
     private static let iceCourse: [Mark] = {
         // The repeated lanes at 4, 12 and 20 give each shelf a straight approach
         // and a full 30 metres to land before the next current.
-        let lanes: [Double] = [0, 4, 1, -4, -4, 2, 5, -2, -5, 1, 5, 0, 0,
-                               -5, -2, 5, 2, -5, 0, 4, 4, -2, -5, 1, 0]
+        let lanes = Level.iceLanes
         var list: [Mark] = []
         for (i,lane) in lanes.enumerated() {
             let z = Double(i * 60)
@@ -157,12 +158,16 @@ struct Voyage {
                     let u = Double(k)/3
                     list.append(Mark(.amber, from+(lane-from)*u, z+4+34*u))
                 }
-                // Alternating floes frame the safe line and tighten toward the finish.
-                let gap = 4.95 - Double(i)*0.025
-                for side in [-1.0,1.0] {
-                    let x = lane + side*gap
-                    if abs(x) <= Voyage.width {
-                        list.append(Mark(.reef, x, z+47+side*2, 1.35+Double(i%3)*0.12))
+                if let fork = Fork.ice.first(where: { $0.exit == z+50 }) {
+                    list.append(Mark(.reef, fork.goldX, fork.rockZ, Fork.radius-0.36))
+                } else {
+                    // Alternating floes frame the safe line and tighten toward the finish.
+                    let gap = 4.95 - Double(i)*0.025
+                    for side in [-1.0,1.0] {
+                        let x = lane + side*gap
+                        if abs(x) <= Voyage.width {
+                            list.append(Mark(.reef, x, z+47+side*2, 1.35+Double(i%3)*0.12))
+                        }
                     }
                 }
             }
@@ -179,6 +184,9 @@ struct Voyage {
     var altitude = 0.0, vertical = 0.0, time = 0.0
     var clearance = 0.0
     var impact = 0.0, boost = 0.0, splash = 0.0, glint = 0.0
+    var perfectLandings = 0, shortcuts = 0
+    var perfectFlash = 0.0, shortcutFlash = 0.0, wakeMetres = 0.0
+    private(set) var onShortcut = false
     var earned = 0, chain = 0, longest = 0, reefs = 0, passed = 0
     var airCoins = 0, lastCoins = 0
     var coinFlash = 0.0
@@ -253,6 +261,8 @@ struct Voyage {
             let ahead = mark.z - distance
             if ahead > 0.78*(speed - 1.4) { break }
             if mark.kind == .shelf && ahead > takeoffLead { continue }
+            // Use the gold lane's timing instead of flashing a normal reef cue first.
+            if mark.kind == .reef, mark.z == upcomingFork?.rockZ, !shortcutJump { continue }
             if (mark.kind == .reef || mark.kind == .shelf) && ahead >= 0.2*speed &&
                 abs(x-mark.x) < mark.size+0.36 { return mark.kind }
         }
@@ -260,7 +270,7 @@ struct Voyage {
     }
     var arrived: Bool { distance >= Self.goal }
     var haul: Int { earned + Int(distance / 45) + (arrived ? 25 : 0) }
-    var speedKPH: Int { Int((speed * 3.6).rounded()) }
+    var speedKPH: Int { Int((forwardSpeed * 3.6).rounded()) }
     static func tension(_ seconds: Double) -> Double {
         let t = seconds.truncatingRemainder(dividingBy: 2.4)
         return min(1, min(t, 2.4-t)/1.05)
@@ -292,6 +302,9 @@ struct Voyage {
         splash = max(0, splash-dt)
         glint = max(0, glint-dt)
         coinFlash = max(0, coinFlash-dt)
+        perfectFlash = max(0, perfectFlash-dt)
+        shortcutFlash = max(0, shortcutFlash-dt)
+        var landedJump = false
         let fin = Double(gear.rank(.fin))
         let maxRate = 12 + 1.7*fin
         let desired = min(maxRate, max(-maxRate, (target-x)*(6+fin)))
@@ -305,6 +318,7 @@ struct Voyage {
             if altitude <= 0 {
                 altitude = 0
                 vertical = 0
+                landedJump = jumping
                 jumping = false
                 splash = 0.45
                 cues.append(.settle)
@@ -313,8 +327,26 @@ struct Voyage {
         // Resistive drag, a small cost for pushing water aside, and reduced drag in flight.
         let drag = (0.66 + speed*speed*0.00135) * (1 - Double(gear.rank(.board))*0.075)
         let loss = altitude > 0 ? drag*0.58 : drag + abs(lateral)*0.028
-        speed = max(0, speed - dt*loss)
-        distance = min(Self.goal, distance + speed*dt)
+        let wake = ridingWake ? activeWake : nil
+        speed = min(38, max(0, speed + dt*((wake == nil ? 0 : 4.2)-loss)))
+        let previous = distance
+        if onShortcut, let fork = upcomingFork, abs(x - fork.goldX) >= Fork.radius {
+            onShortcut = false
+        }
+        distance = min(Self.goal, distance + forwardSpeed*dt)
+        if let wake {
+            let prior = wakeAmber
+            wakeMetres += min(wake.end, distance) - previous
+            if wakeAmber > prior {
+                earned += wakeAmber - prior
+                glint = 0.28
+                cues.append(.amber)
+            }
+        }
+        for wave in wakes where previous < wave.start-38 && distance >= wave.start-38 {
+            cues.append(.breach)
+        }
+        if landedJump { checkLanding(&cues) }
         let route = marks
         while passed < route.count, route[passed].z <= distance {
             let m = route[passed]
@@ -338,17 +370,27 @@ struct Voyage {
                 glint = 0.28
                 cues.append(.amber)
             case .current:
-                if error < 2.25 && altitude < 0.85 {
+                let shortcut = onShortcut && forks.contains { $0.exit == m.z && abs(x-$0.goldX) < Fork.radius }
+                onShortcut = false
+                if shortcut || (error < 2.25 && altitude < 0.85) {
                     chain += 1
                     longest = max(chain, longest)
                     boost = 0.8
                     speed = min(38, speed + 3.5 + min(1.8, Double(chain)*0.35))
                     earned += min(chain, 4)
-                    cues.append(.current)
+                    if shortcut {
+                        shortcuts += 1
+                        earned += Self.shortcutBonus
+                        shortcutFlash = 1.3
+                        cues.append(.shortcut)
+                    } else { cues.append(.current) }
                 } else { chain = 0 }
             case .reef, .shelf:
                 guard error < m.size+0.36 else { break }
                 if altitude >= 0.94 {
+                    if let fork = upcomingFork, m.z == fork.rockZ, m.x == fork.goldX {
+                        onShortcut = true
+                    }
                     clearance = 1.05
                     clearedShelf = m.kind == .shelf
                     if clearedShelf {

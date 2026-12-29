@@ -4,6 +4,25 @@
 
 Ride two 1,500-metre crossings on a prehistoric surfboard. Follow the amber trails and catch currents to reach the far side before you lose speed. Both levels can be finished on the starting board.
 
+## Landing boosts, shortcuts and giant wakes
+
+**Perfect landings.** Line up with the middle of the turquoise arrows. When the gold landing prompt appears, tap or press **Space**. Touch down within 3.5 m of the arrows and 1.25 m of their center line for an extra burst of speed. The burst lasts 1.3 seconds and fades as the spray settles. You can still catch an ordinary current without jumping.
+
+**Choose a channel.** Each region has a fork. Follow turquoise for the safe route or steer between the gold flags, jump the rock and stay inside the buoys through the last gate. The shortcut saves 6 m of travel, keeps your current chain and pays **12 extra amber**. Missing the jump costs speed. Leaving the gold lane early forfeits the bonus.
+
+| Crossing | First gold channel | Second | Third |
+| --- | --- | --- | --- |
+| The Lost Coast | Left, 116–170 m | Right, 476–530 m | Left, 1,076–1,130 m |
+| The Ice Passage | Right, 116–170 m | Left, 596–650 m | Left, 1,076–1,130 m |
+
+![Two paths open up on the Lost Coast](Preview/Fork.jpg)
+
+**Ride the wake.** Watch for an elasmosaur or mosasaur crossing ahead. Follow the blue foam on the water using the steering keys or a drag. Riding the wake accelerates the board and earns **2 amber per 12 m**. Your distance carries across the three encounters in a ride. Jumping or drifting outside the foam stops the meter until you return.
+
+| The Lost Coast | The Ice Passage |
+| --- | --- |
+| ![An elasmosaur crossing the channel](Preview/Elasmosaur.jpg) | ![A mosasaur surfacing in Mammoth Fjord](Preview/Mosasaur.jpg) |
+
 ## Jump for gold coins
 
 Follow the five gold coins along the path of your jump. On both levels, launch straight ahead, cross the first turquoise boost, then press **Space** or tap at the gold prompt. The first trail runs from **64 m to 80 m**. Later trails follow the bends. You can steer in the air.
@@ -77,9 +96,9 @@ The [iOS workflow](.github/workflows/ios.yml) is set up for public main-branch p
 
 On a Mac with current Swift command-line tools, run these scripts from the repository root.
 
-- `bash Tests/check.sh` exercises keyboard and touch controls, both courses, sequential coin pickups at starting and maximum gear ranks, shelf timing and rewards, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
+- `bash Tests/check.sh` exercises keyboard and touch controls, both courses, full shortcut and wake runs, precision landing windows, sequential coin pickups at starting and maximum gear ranks, shelf timing and rewards, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
 - `bash Tests/motion.sh` checks the Metal renderer on a Mac with a GPU. It holds time still, changes distance and measures the direction of water and shoreline movement in all six regions.
-- `bash Tests/capture.sh` renders 36 screen states in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
+- `bash Tests/capture.sh` renders 45 screen states in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
 - `bash Tests/preview.sh` builds **Tidefall Preview.app** for the current Mac. Move any previous preview aside before rebuilding.
 
 The Mac preview uses the same SwiftUI game and Metal ocean as iOS. It compiles the bundled shader while the harbor is showing. Haptics are available on supported iOS hardware. The simulator and real hardware are still needed to qualify touch response, frame pacing, speaker mix and interruptions. The generated `.build` directory and local preview app are disposable after testing.

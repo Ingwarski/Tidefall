@@ -15,6 +15,13 @@ private final class Artwork {
     }
     let bays = ["dawn", "storm", "ember", "fjord", "vault", "aurora"].map { load($0, "jpg") }
     let rider = load("rider", "png"), reef = load("reef", "png")
+    let giants: [CGImage] = {
+        let atlas = load("giants","png")
+        precondition(atlas.width == 1254 && atlas.height == 1254)
+        return [144,756].map { top in
+            atlas.cropping(to:CGRect(x:0, y:top, width:1254, height:404))!
+        }
+    }()
     let bergs: [CGImage] = {
         let atlas = load("bergs","png")
         precondition(atlas.width == 1280 && atlas.height == 558, "Incorrect ice atlas dimensions")
@@ -66,7 +73,7 @@ private extension CGContext {
 
 struct OceanFrame {
     let zone: Int
-    let optics, movement, viewport: SIMD4<Float>
+    let optics, movement, viewport, fork, wake: SIMD4<Float>
 }
 
 struct Seascape: View {
@@ -141,10 +148,14 @@ struct Camera {
         return 0.15 * (max(0, 1-abs(t-1.55)*16) + max(0, 1-abs(t-1.8)*8))
     }
     var frame: OceanFrame {
-        OceanFrame(zone:bay,
+        let turn = run.forks.first { $0.exit+5 > run.distance && $0.entrance-run.distance < 100 }
+        let swell = run.wakes.first { $0.end+5 > run.distance && $0.start-run.distance < 85 }
+        return OceanFrame(zone:bay,
             optics:SIMD4(Float(w),Float(h),Float(horizon),Float(tail)),
             movement:SIMD4(Float(run.distance),Float(cameraX),Float(zoom),Float(time.truncatingRemainder(dividingBy:4096))),
-            viewport:SIMD4(Float(bay),Float(transition),quiet ? 0.4 : 1,Float(flash)))
+            viewport:SIMD4(Float(bay),Float(transition),quiet ? 0.4 : 1,Float(flash)),
+            fork:turn.map { SIMD4(Float($0.entrance),Float($0.exit),Float($0.safeX),Float($0.goldX)) } ?? .zero,
+            wake:swell.map { SIMD4(Float($0.first),Float($0.from),Float($0.to),Float(Wake.halfWidth)) } ?? .zero)
     }
     func coast(_ c: CGContext) {
         c.interpolationQuality = .high
@@ -203,12 +214,22 @@ struct Camera {
         drift(c)
         if !quiet && !polar { flight(c) }
         if !title {
+            var animal = run.wakes.first { run.distance > $0.start-82 && run.distance < $0.end }
+            for fork in run.forks where fork.exit >= run.distance && fork.entrance-run.distance < 90 {
+                gate(c,fork)
+            }
             // Painter's order, farthest first. Cues disappear at the same plane as collision.
             let route = run.marks
             let end = min(route.count, run.passed+32)
             for i in (run.passed..<end).reversed() {
                 let m = route[i], z = m.z-run.distance
                 guard z < 174 else { continue }
+                // Near pickups can pass in front of the animal. Distant
+                // reefs and amber stay behind its body throughout a breach.
+                if let wave = animal, z < depth(of:wave) {
+                    giant(c,wave)
+                    animal = nil
+                }
                 let p = project(m.x,z)
                 let unit = zoom/(9.6+z)
                 guard p.x > -unit*m.size*2, p.x < w+unit*m.size*2 else { continue }
@@ -235,6 +256,7 @@ struct Camera {
                 }
                 c.restoreGState()
             }
+            if let wave = animal { giant(c,wave) }
         }
         if polar && !quiet { snowfall(c) }
         surfer(c)
@@ -455,10 +477,10 @@ struct Camera {
         c.restoreGState()
     }
 
-    private func current(_ c: CGContext) {
+    private func current(_ c: CGContext, gold: Bool = false) {
         for n in 0..<3 {
             let y = Double(n)*0.36 - 0.78
-            c.color(0.10,0.93,0.90,0.46)
+            if gold { c.color(1,0.64,0.05,0.72) } else { c.color(0.10,0.93,0.90,0.46) }
             c.polygon([CGPoint(x:-2.25,y:y+0.43),CGPoint(x:0,y:y-0.2),CGPoint(x:2.25,y:y+0.43),
                        CGPoint(x:2.25,y:y+0.78),CGPoint(x:0,y:y+0.21),CGPoint(x:-2.25,y:y+0.78)])
             c.setStrokeColor(red:0.79,green:1,blue:0.95,alpha:0.92)
@@ -563,6 +585,7 @@ struct Camera {
             }
         }
         if run.altitude < 0.32 { foam(c,sx,base,size) }
+        if run.perfectFlash > 0 || run.shortcutFlash > 0 { burst(c, sx, base, size) }
         c.saveGState()
         c.translateBy(x:sx,y:sy)
         c.rotate(by:lean)
@@ -607,5 +630,148 @@ struct Camera {
             c.color(0.96,1,1,0.82*(1-age))
             c.oval(x+jitter*r,y-r,r*0.57,r*0.38)
         }
+    }
+}
+
+// The sea, flags, wildlife and pickups all use the board's camera. Their
+// positions advance with the crossing, even when the rider changes speed.
+private extension Camera {
+    func gate(_ c: CGContext, _ turn: Fork) {
+        let alpha = min(1, (90 - (turn.entrance-run.distance))/48)
+        for z in [turn.exit, turn.rockZ + 6, turn.rockZ - 7, turn.entrance] {
+            let ahead = z-run.distance
+            guard ahead > -1 else { continue }
+            let unit = zoom/(9.6+ahead)
+            for side in [-1.0,1.0] {
+                let p = project(turn.goldX+side*Fork.radius, ahead)
+                c.saveGState()
+                c.setAlpha(alpha*min(1, ahead+1))
+                c.translateBy(x:p.x,y:p.y)
+                c.scaleBy(x:unit*side,y:unit)
+                let phase = z + time*3.6 + side*2
+                c.color(1,0.54,0.02,0.42)
+                for i in 0..<5 {
+                    let l = Double(i)
+                    c.oval(sin(l+phase)*0.08,l*0.12,0.26-l*0.039,0.044)
+                }
+                c.translateBy(x:0,y:0.045*sin(phase))
+                c.rotate(by:0.085*sin(phase+1))
+                c.color(0.19,0.088,0.025,1)
+                c.oval(0,0,0.32,0.14)
+                c.fill(CGRect(x:-0.049,y:-1.77,width:0.098,height:1.68))
+                c.color(1,0.57,0.03,1)
+                c.oval(0,-0.19,0.28,0.23)
+                c.polygon([CGPoint(x:0,y:-1.73),CGPoint(x:0.79,y:-1.44+0.09*sin(phase*2)),
+                           CGPoint(x:0,y:-1.12)])
+                c.color(1,0.97,0.74,1)
+                c.oval(0,-0.23,0.27,0.069)
+                c.oval(0,-1.75,0.072,0.072)
+                c.restoreGState()
+            }
+            if z == turn.exit {
+                let p = project(turn.goldX,ahead)
+                c.saveGState()
+                c.translateBy(x:p.x,y:p.y)
+                c.scaleBy(x:unit,y:unit)
+                c.setAlpha(alpha)
+                current(c,gold:true)
+                c.restoreGState()
+            }
+        }
+    }
+
+    func depth(of wave: Wake) -> Double {
+        10 + (wave.end-run.distance)*0.23
+    }
+
+    func giant(_ c: CGContext, _ wave: Wake) {
+        let travel = run.distance - wave.start
+        let fraction = (travel+82)/160
+        let left = wave.to < wave.from
+        let side = left ? -1.0 : 1.0
+        let depth = depth(of: wave)
+        let center = wave.x(at:run.distance+depth) + side*(travel+9)*0.47
+        let p = project(center,depth)
+        let unit = zoom/(9.6+depth)
+        let species = (Int(wave.first/500) + (polar ? 1 : 0)) % 2
+        let creature = art.giants[species]
+        let length = species == 0 ? 38.0 : 42.0
+        let height = length * Double(creature.height)/Double(creature.width)
+        // A long, shallow breach. Only the part above the waves is visible.
+        let rise = sin(.pi*fraction)
+        let lift = height*(rise*rise*0.83 - 0.24) + 0.22*sin(time*2.2)
+        let pitch = -0.17*cos(.pi*fraction)
+        guard lift > -1.7 else { return }
+        c.saveGState()
+        c.translateBy(x:p.x,y:p.y)
+        c.scaleBy(x:side*unit,y:unit)
+        c.setAlpha(min(1,max(0,(lift+1.7)/3)))
+        let shadow = max(0, min(1,lift/4))
+        c.color(0.025,0.09,0.1,0.63*shadow)
+        c.oval(-2,0,length*0.49,0.45)
+        // Broken reflections follow the changing angle of the animal's back.
+        for k in 0..<9 {
+            let n = Double(k)
+            c.saveGState()
+            c.clip(to:CGRect(x:-length*0.6,y:n*0.28,width:length*1.2,height:0.26))
+            c.translateBy(x:sin(n*4+time*3)*0.59,y:0)
+            c.scaleBy(x:1,y:-0.37)
+            c.rotate(by:pitch)
+            c.setAlpha(shadow*(0.35-0.037*n))
+            c.place(creature,-length/2,-lift,length,height)
+            c.restoreGState()
+        }
+        c.saveGState()
+        c.beginPath()
+        c.move(to:CGPoint(x:-23,y:-18))
+        for i in -46...46 {
+            let x = Double(i)*0.5
+            let surf = sin(x*1.36+time*3.7)*0.086 + 0.07*cos(x*3.32-time*2.4)
+            c.addLine(to:CGPoint(x:x,y:surf))
+        }
+        c.addLine(to:CGPoint(x:23,y:-18))
+        c.closePath()
+        c.clip()
+        c.rotate(by:pitch)
+        c.place(creature,-length/2,-lift,length,height)
+        c.restoreGState()
+        // Draw the bow wave and ballistic spray in metres, sliding back
+        // along the flanks as droplets return to the surface.
+        for i in 0..<250 {
+            let n = Double(i)
+            let u = n/250
+            let age = (time*1.48+n*0.618).truncatingRemainder(dividingBy:1)
+            let cross = (u-0.5)*length
+            let offset = cross - 2.2*age
+            let height = 0.16 + abs(sin(n*7.278)) * (0.58+pow(abs(2*u-1),3)*1.7)
+            let y = 4*age*(1-age)*height
+            let radius = 0.05+0.065*cos(n*12.5)*cos(n*12.5)
+            c.color(0.78,0.94,0.98,0.43+0.27*sin(n))
+            c.oval(offset,0.46*sin(n*47+time*3.7),radius*5,radius*1.2)
+            c.color(0.97,1,1,(1-age)*0.84)
+            c.oval(offset,-y,radius*1.45,radius)
+        }
+        c.restoreGState()
+    }
+
+    func burst(_ c: CGContext, _ x: Double, _ y: Double, _ size: Double) {
+        let gold = run.shortcutFlash > 0
+        let life = min(1, max(run.perfectFlash,run.shortcutFlash))
+        let age = 1-life
+        c.saveGState()
+        c.setStrokeColor(red:gold ? 1 : 0.55,green:gold ? 0.78 : 1,blue:gold ? 0.2 : 0.98,alpha:life*0.75)
+        c.setLineWidth(size*0.026)
+        let r = (0.30 + 1.75*age)*size
+        c.strokeEllipse(in:CGRect(x:x-r,y:y-r*0.25,width:r*2,height:r*0.5))
+        for i in 0..<76 {
+            let n = Double(i)
+            let t = (time*2.2 + n*0.618).truncatingRemainder(dividingBy:1)
+            let side = i.isMultiple(of:2) ? 1.0 : -1.0
+            let px = x+side*size*(0.17+t*(0.55+0.46*abs(sin(n))))
+            let py = y+size*(t*0.57-sin(t*Double.pi)*(0.12+0.68*abs(cos(n*2.6))))
+            c.color(gold ? 1 : 0.54, gold ? 0.77 : 1, gold ? 0.19 : 1, life*(1-t))
+            c.oval(px,py,size*0.036,size*0.012)
+        }
+        c.restoreGState()
     }
 }

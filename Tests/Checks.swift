@@ -188,6 +188,8 @@ struct Checks {
         isolated.removePersistentDomain(forName:suite)
         air(isolated)
         isolated.removePersistentDomain(forName:suite)
+        surf(isolated)
+        isolated.removePersistentDomain(forName:suite)
         let oldIce = #"{"bank":150,"best":1500,"iceBest":874,"lastLevel":2,"passages":5,"rig":[4,3,2],"music":true,"effects":false,"haptics":false}"#
         isolated.set(Data(oldIce.utf8), forKey:"tidefall.v1")
         let migrated = Session(store:isolated,audible:false)

@@ -87,6 +87,14 @@ enum Capture {
             s.ride.time = z / s.ride.speed
             s.clock = s.ride.time
         }
+        position(123,4)
+        frame("IceFork",568,320)
+        position(335,2)
+        frame("Mosasaur",1024,768,1)
+        s.ride.wakeMetres = 28
+        position(366,2.5)
+        frame("IceWake")
+        s.ride.wakeMetres = 0
         position(72,2)
         frame("Fjord")
         position(245,-4)
@@ -110,6 +118,11 @@ enum Capture {
         position(1300,0)
         frame("Sound")
         s.ride.shelvesCleared = 3
+        s.ride.airCoins = 48
+        s.ride.shortcuts = 2
+        s.ride.wakeMetres = 96
+        s.ride.perfectLandings = 3
+        s.ride.earned += s.ride.shortcutAmber + s.ride.coinAmber + s.ride.wakeAmber + 3*Voyage.shelfBonus
         position(Voyage.goal,0)
         s.bankRun()
         frame("IceResult",568,320)
@@ -143,6 +156,25 @@ enum Capture {
         run(to:82)
         precondition(s.ride.airCoins == 5)
         frame("Collected")
+        let coast = s.ride
+        run(to:94)
+        s.ride.coinFlash = 0
+        position(114,-3.8)
+        frame("Fork")
+        position(134,-4.75)
+        precondition(s.ride.shortcutJump)
+        frame("Shortcut")
+        position(309,-2)
+        frame("Approach")
+        position(338,-5)
+        frame("Elasmosaur")
+        s.ride.wakeMetres = 23
+        position(361,-4)
+        frame("Wake")
+        s.ride.wakeMetres = 43
+        position(381,-1)
+        frame("Dive")
+        s.ride = coast
         s.pause()
         s.bankRun()
         frame("CoinResult",568,320)

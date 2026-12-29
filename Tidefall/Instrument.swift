@@ -90,10 +90,10 @@ final class Instrument {
         strings.outputVolume = music ? 0.78 : 0
         air.outputVolume = effects ? 0.88 : 0
         let sailing = screen == .riding
-        let speed = sailing ? Float(min(1, ride.speed/38)) : 0
+        let speed = sailing ? Float(min(1, ride.forwardSpeed/38)) : 0
         let lean = sailing ? Float(max(-1, min(1, ride.lateral/16))) : 0
         let lift = sailing ? Float(min(1, ride.altitude/1.6)) : 0
-        let gust: Float = 0.045 + 0.34*speed + 0.16*abs(lean) + 0.23*lift
+        let gust: Float = 0.045 + 0.34*speed + 0.16*abs(lean) + 0.23*lift + (ride.ridingWake ? 0.22 : 0)
         wind.volume += (gust-wind.volume)*0.18
         wind.pan = -lean*0.58
         let strain = screen == .drawing ? Float(tension)*0.48 : 0
@@ -133,6 +133,9 @@ final class Instrument {
         case .spring: hit(.spring, 0.85); note(0, 0.7)
         case .leap: hit(.lift, 0.74)
         case .settle: hit(.knock, 0.65)
+        case .breach: hit(.bellow, 0.96)
+        case .perfect: hit(.spray, 0.92)
+        case .shortcut: hit(.spray, 0.94); hit(.click, 0.84)
         case .rock: hit(.crack, 0.95)
         case .amber:
             let key = [8, 9, 11, 12, 14, 11][pickup%6]
@@ -184,7 +187,7 @@ enum Resonance {
     static let frequencies = [73.42, 87.31, 98.00, 110.0, 130.81, 146.83, 174.61,
                               196.0, 220.0, 261.63, 293.66, 349.23, 392.0, 440.0, 523.25]
     static let roots = [[0, 2, 4, 3], [1, 4, 2, 0], [3, 2, 4, 0]]
-    enum Sound: Int, CaseIterable { case wind, tension, spring, lift, knock, crack, click }
+    enum Sound: Int, CaseIterable { case wind, tension, spring, lift, knock, crack, click, bellow, spray }
 
     private static func render(_ duration: Double, _ sample: (Double) -> Double) -> AVAudioPCMBuffer {
         let count = Int(rate*duration)
@@ -218,7 +221,7 @@ enum Resonance {
     static func effect(_ sound: Sound) -> AVAudioPCMBuffer {
         var seed: UInt32 = 73339
         var slow = 0.0, fast = 0.0
-        let seconds = [3.0, 1.0, 0.64, 0.58, 0.48, 0.64, 0.12][sound.rawValue]
+        let seconds = [3.0, 1.0, 0.64, 0.58, 0.48, 0.64, 0.12, 1.92, 0.84][sound.rawValue]
         return render(seconds) { t in
             seed = 1664525 &* seed &+ 1013904223
             let random = Double(seed)/2147483648 - 1
@@ -228,6 +231,14 @@ enum Resonance {
             let p = 2*Double.pi*t
             let r = t/seconds
             switch sound {
+            case .bellow:
+                // A breath of spray over a rough descending throat resonance.
+                let phase = p*(92 - 18*r) + 0.9*sin(p*4.3) + slow*0.8
+                let throat = 0.24*sin(phase) + 0.11*sin(phase*2.02)
+                return (throat + 0.35*slow)*sin(Double.pi*r) + 0.57*air*exp(-4*r)
+            case .spray:
+                let rush = air * (0.55 + 0.45*sin(p*7))
+                return (0.61*rush + 0.25*fast)*sin(Double.pi*sqrt(r))
             case .wind: return 0.78*air*(0.71+0.2*sin(p*2/3)+0.09*sin(p*5/3))
             case .tension: return 0.22*air+0.09*sin(p*183+sin(p*4))+0.05*sin(p*370)
             case .spring: return (0.57*sin(p*(235-132*r))+0.56*fast)*exp(-6.5*r)

@@ -5,6 +5,8 @@ struct OceanFrame {
     float4 optics;    // width, height, horizon and board waterline in points
     float4 movement;  // metres travelled, camera X, focal length, seconds
     float4 viewport;  // shore index, transition, wave strength, lightning
+    float4 fork;      // entrance, exit, safe X, shortcut X
+    float4 wake;      // first current, start X, end X, half-width
 };
 
 struct Ray {
@@ -114,6 +116,35 @@ static float3 bay(texture2d<float> coast, float2 p, constant OceanFrame &f, Sea 
     float3 color = light * (1.0 + sea.fade * sea.slope.y * 0.69);
     color += sea.fade * (tint * wave * 0.89 + specular * path * sparkle * 0.92);
     color += float3(0.51,0.74,0.73) * smoothstep(0.24,0.37,wave + 0.4*sea.slope.y) * sea.fade;
+
+    // Light scatters along the crests of the animal's wake. Its cross section
+    // travels over the same world-space path as Wake.x(at:) in the simulation.
+    if (f.wake.w > 0.0) {
+        float z = at.y - f.wake.x;
+        float body = smoothstep(-14.0,-10.0,z) * (1.0-smoothstep(64.0,68.0,z));
+        float center = mix(f.wake.y,f.wake.z,smoothstep(0.0,55.0,z));
+        float distance = abs(at.x-center + 0.33*wave + 0.16*sin(z*1.3-t*2.9) + 0.1*sin(z*3.1+t*1.5));
+        float edge = distance-f.wake.w;
+        float lane = (1.0-smoothstep(-0.18,0.4,edge))*body;
+        float crest = 0.5 + 0.5*sin(z*2.6-t*5.5-1.8*distance+4*chop);
+        float foam = smoothstep(0.24,0.83,crest+wave*2.3) * exp(-abs(edge+0.17)*3.8);
+        float3 blue = float3(0.01,0.44,0.75) + wave * float3(0.78,1.14,1.26);
+        color = mix(color, blue, 0.57*lane);
+        color += float3(0.04,0.22,0.33)*lane*(0.28+crest*0.58);
+        float froth = smoothstep(0.8,1.4,crest+2.7*detail+wave*1.4);
+        color += float3(0.76,0.93,1.0)*lane*froth*0.74;
+        color += float3(0.81,0.94,1.0)*foam*body;
+    }
+    if (f.fork.y > 0.0) {
+        float z = at.y;
+        float band = smoothstep(f.fork.x-1.0,f.fork.x+5.0,z)*(1.0-smoothstep(f.fork.y,f.fork.y+2.0,z));
+        float2 edge = abs(at.x + wave*0.45-f.fork.zw);
+        float2 lane = (1.0-smoothstep(1.68,2.35,edge))*band;
+        float2 line = exp(-abs(edge-2.07)*5.0)*band;
+        float glow = 0.14 + sparkle*0.62 + 0.048*sin(z*1.8-t*5.8);
+        color += float3(0.05,0.84,0.82)*(lane.x*glow + line.x*0.64);
+        color += float3(1.0,0.53,0.04)*(lane.y*glow + line.y*0.83);
+    }
     return saturate(color);
 }
 

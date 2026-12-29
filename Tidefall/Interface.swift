@@ -283,6 +283,21 @@ struct TidefallView: View {
                     }.shadow(color:.black,radius:3)
                     Spacer()
                     VStack(alignment:.trailing,spacing:6) {
+                        // Keep rewards out of the steering and jump prompts, even
+                        // when another takeoff follows immediately after a landing.
+                        if ride.shortcutFlash > 0 {
+                            Label("Shortcut  +\(Voyage.shortcutBonus)",systemImage:"diamond.fill")
+                                .foregroundStyle(Color.gold)
+                                .accessibilityLabel("Shortcut, \(Voyage.shortcutBonus) amber")
+                        }
+                        if ride.perfectFlash > 0 {
+                            Label("Perfect landing",systemImage:"bolt.fill").foregroundStyle(Color.aqua)
+                                .accessibilityLabel("Perfect landing, speed boost")
+                        } else if ride.ridingWake {
+                            Label("Wake  \(Int(ride.wakeMetres)) m",systemImage:"water.waves")
+                                .monospacedDigit().foregroundStyle(Color.aqua)
+                                .accessibilityLabel("\(Int(ride.wakeMetres)) metres in the wake, \(ride.wakeAmber) amber")
+                        }
                         if ride.airCoins > 0 {
                             Label(ride.airCoins == 1 ? "1 coin" : "\(ride.airCoins) coins",systemImage:"circle.inset.filled")
                                 .foregroundStyle(Color.gold).font(.system(size:15,weight:.semibold))
@@ -291,7 +306,7 @@ struct TidefallView: View {
                             Text("Current ×\(ride.chain)").font(.system(size:17,weight:.semibold))
                                 .foregroundStyle(Color.aqua)
                         }
-                    }.shadow(color:.black,radius:3)
+                    }.font(.system(size:14,weight:.semibold)).shadow(color:.black,radius:3)
                 }
             }.padding(pad).allowsHitTesting(false)
                 .overlay(alignment:.topTrailing) {
@@ -300,8 +315,8 @@ struct TidefallView: View {
                 }
             let cue = ride.coinCue(gear:game.book)
             if let hint = rideHint(ride,cue) {
-                Text(hint)
-                    .foregroundStyle(ride.jumpWindow || cue?.takeoff == true ? Color.gold : (ride.clearance > 0 || ride.coinFlash > 0 ? .aqua : .pearl))
+                Text(hint.text)
+                    .foregroundStyle(hint.tint)
                     .lineLimit(1).minimumScaleFactor(0.75)
                     .font(.system(size:14,weight:.semibold))
                     .padding(.vertical,9).padding(.horizontal,16).background(Color.ink.opacity(0.73),in:Capsule())
@@ -311,48 +326,66 @@ struct TidefallView: View {
         }.frame(width:size.width,height:size.height)
     }
 
-    private func rideHint(_ ride: Voyage, _ cue: Voyage.CoinCue?) -> String? {
+    private func rideHint(_ ride: Voyage, _ cue: Voyage.CoinCue?) -> (text: String, tint: Color)? {
         let ice = ride.level == .ice
+        let jump = game.hasKeyboard ? "Press Space" : "Tap to jump"
+        if ride.shortcutJump { return ("Gold shortcut  ·  \(jump)", .gold) }
         if ride.jumpWindow {
             let hazard = ride.shelfAhead ? "Ice shelf" : (ice ? "Ice floe" : "Reef")
-            return game.hasKeyboard ? "\(hazard)  ·  Press Space" : "\(hazard)  ·  Tap to jump"
+            return ("\(hazard)  ·  \(jump)", .gold)
         }
         // In a fast sequence, never leave the previous reward or impact
         // covering the moment when the player should jump for the next trail.
         if cue?.takeoff != true {
-            if ride.impact > 0 { return ice ? "Ice hit · Speed lost" : "Reef hit · Speed lost" }
+            if ride.impact > 0 { return (ice ? "Ice hit · Speed lost" : "Reef hit · Speed lost", .pearl) }
+            if ride.onShortcut { return ("Stay between the gold buoys", .gold) }
+            if let fork = ride.upcomingFork, ride.distance < fork.rockZ {
+                if ride.jumping && ride.distance > fork.entrance && abs(ride.x-fork.goldX) < Fork.radius {
+                    return ("Stay between the gold buoys", .gold)
+                }
+                let route = "Shortcut +\(Voyage.shortcutBonus)"
+                return (fork.goldX < fork.safeX ? "← \(route)  ·  Safe →" : "← Safe  ·  \(route) →", .gold)
+            }
+            if let metres = ride.shelfWarning { return ("Ice shelf in \(metres) m", .pearl) }
+            switch ride.landingCue {
+            case .prepare: return ("Get ready to land on turquoise", .aqua)
+            case .jump: return ("Perfect landing  ·  \(jump)", .gold)
+            case nil: break
+            }
             if ride.coinFlash > 0 {
                 let coins = ride.lastCoins
                 let shelf = ride.trailOverShelf ? Voyage.shelfBonus : 0
                 let reward = coins * Voyage.coinValue + shelf
                 let pickup = coins == Voyage.coinHeights.count ? "Full trail" : "\(coins)/\(Voyage.coinHeights.count) coins"
                 let subject = (shelf > 0 ? "Shelf + " : "") + pickup
-                return "\(subject)  ·  +\(reward) amber"
+                return ("\(subject)  ·  +\(reward) amber", .aqua)
             }
-            if ride.clearance > 0 {
-                if ride.clearedShelf { return "Shelf cleared  ·  +\(Voyage.shelfBonus) amber" }
-                return ice ? "Ice floe cleared" : "Reef cleared"
+            if ride.clearance > 0 && ride.shortcutFlash == 0 {
+                if ride.clearedShelf { return ("Shelf cleared  ·  +\(Voyage.shelfBonus) amber", .aqua) }
+                return (ice ? "Ice floe cleared" : "Reef cleared", .aqua)
             }
-            if let metres = ride.shelfWarning { return "Ice shelf in \(metres) m" }
         }
         switch cue {
-        case .approach(let metres): return "Coins in \(metres) m"
-        case .left: return "←  Steer left for coins"
-        case .right: return "Steer right for coins  →"
-        case .jumpLeft: return game.hasKeyboard ? "Coins  ·  ← + Space" : "Swipe up and left"
-        case .jumpRight: return game.hasKeyboard ? "Coins  ·  → + Space" : "Swipe up and right"
-        case .jump: return game.hasKeyboard ? "Jump for coins  ·  Space" : "Tap to jump for coins"
+        case .approach(let metres): return ("Coins in \(metres) m", .pearl)
+        case .left: return ("←  Steer left for coins", .pearl)
+        case .right: return ("Steer right for coins  →", .pearl)
+        case .jumpLeft: return (game.hasKeyboard ? "Coins  ·  ← + Space" : "Swipe up and left", .gold)
+        case .jumpRight: return (game.hasKeyboard ? "Coins  ·  → + Space" : "Swipe up and right", .gold)
+        case .jump: return (game.hasKeyboard ? "Jump for coins  ·  Space" : "Tap to jump for coins", .gold)
         case nil: break
         }
+        if let wake = ride.activeWake, !ride.jumping, !ride.ridingWake {
+            return (wake.x(at:ride.distance) < ride.x ? "← Ride the blue wake" : "Ride the blue wake →", .aqua)
+        }
         if ride.time < 5.5 && !ride.jumping && ride.airCoins == 0 {
-            return game.hasKeyboard ? "← → or A/D   ·   Space jumps   ·   Esc pauses" : "Drag to steer    ·    Tap to jump"
+            return (game.hasKeyboard ? "← → or A/D   ·   Space jumps   ·   Esc pauses" : "Drag to steer    ·    Tap to jump", .pearl)
         }
         return nil
     }
 
     private func panel(_ size: CGSize) -> some View {
         let compact = size.height < 395
-        return VStack(spacing:compact ? 9 : 16) {
+        return VStack(spacing:compact ? 7 : 13) {
             switch game.screen {
             case .logbook:
                 heading(game.ride.arrived ? (game.canAdvance ? "Coast crossed" : "Ice Passage crossed") : (game.newRecord ? "Personal best" : "Ride complete"))
@@ -366,6 +399,14 @@ struct TidefallView: View {
                     Label("\(count) jump \(count == 1 ? "coin" : "coins")  ·  \(game.ride.coinAmber) amber included",
                           systemImage:"circle.inset.filled")
                         .font(.system(size:14,weight:.medium)).foregroundStyle(Color.gold)
+                }
+                if game.ride.perfectLandings > 0 || game.ride.shortcuts > 0 || game.ride.wakeMetres >= 1 {
+                    let landings = game.ride.perfectLandings, shortcuts = game.ride.shortcuts
+                    HStack(spacing:16) {
+                        Text("\(landings) perfect \(landings == 1 ? "landing" : "landings")")
+                        Text("\(shortcuts) \(shortcuts == 1 ? "shortcut" : "shortcuts")")
+                        Text("\(Int(game.ride.wakeMetres)) m in wake")
+                    }.font(.system(size:14,weight:.medium)).lineLimit(1).minimumScaleFactor(0.82)
                 }
                 if game.canAdvance {
                     Text("Next  ·  The Ice Passage").foregroundStyle(Color.aqua)
@@ -398,16 +439,18 @@ struct TidefallView: View {
                 setting("Haptics", \.haptics)
             case .guide:
                 heading("How to ride")
-                VStack(alignment:.leading,spacing:compact ? 9 : 17) {
+                VStack(alignment:.leading,spacing:compact ? 8 : 12) {
                     tip("play.fill", game.hasKeyboard ? "Hold Space. Release when the bar turns green." : "Hold to charge. Release when the bar turns green.")
                     tip("arrow.left.and.right", game.hasKeyboard ? "Steer with ← and → or A and D. Esc or P pauses." : "Drag sideways to steer. Lift to hold your line.")
-                    tip("circle.inset.filled","Jump along the gold trail. Each coin earns \(Voyage.coinValue) amber for gear.")
-                    tip("chevron.up.2","Ride over turquoise currents to keep speed.")
                     if game.ride.level == .ice {
                         tip("snowflake",game.hasKeyboard ? "Jump shelves with Space, ↑ or W for \(Voyage.shelfBonus) amber." : "Tap or swipe up to jump shelves for \(Voyage.shelfBonus) amber.")
                     } else {
                         tip("arrow.up", game.hasKeyboard ? "Jump reefs with Space, ↑ or W. Reach 1,500 m." : "Tap or swipe up to clear reefs. Reach 1,500 m.")
                     }
+                    tip("circle.inset.filled","Jump along the trail for \(Voyage.coinValue) amber per coin.")
+                    tip("chevron.up.2","Land on the middle of the turquoise arrows for extra speed.")
+                    tip("arrow.triangle.branch","Jump between the gold buoys for \(Voyage.shortcutBonus) amber.")
+                    tip("water.waves","Ride the creature’s blue wake for \(Voyage.wakeBonus) amber every \(Voyage.wakeInterval) m.")
                 }.font(.system(size:compact ? 15 : 17,weight:.medium))
             default: EmptyView()
             }
