@@ -166,6 +166,8 @@ struct Checks {
         physics()
         savedProgress(isolated)
         controls(isolated)
+        isolated.removePersistentDomain(forName:suite)
+        keyboard(isolated)
         acousticCheck()
     }
 }

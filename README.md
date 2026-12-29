@@ -6,7 +6,17 @@ One board, one launch, 1,500 metres of prehistoric coastline. Use the current to
 
 ## Ride
 
-Hold **Hold to launch** until the bar turns turquoise. Release, then drag left or right anywhere on the playfield. Lift your finger to keep your heading. A tap or an upward flick jumps a reef. Aim to land on the turquoise chevrons. Flying over one costs you its boost.
+Using the Mac preview or an external keyboard on iPhone or iPad? Hold **Space** until the bar turns turquoise, then release to launch.
+
+| Action | Keyboard |
+| --- | --- |
+| Steer | Hold **←** or **→**, or use **A** and **D**. Release to hold your line. |
+| Jump | **Space**, **↑** or **W** |
+| Pause or resume | **Esc** or **P** |
+| Cancel a charge or close a menu | **Esc** |
+| Return to launch after a ride | **Enter** |
+
+With touch or a mouse, hold the launch button until the bar turns turquoise, then release. Drag sideways on the water to steer. Tap, click or flick upward to jump a reef. Aim to land on the turquoise chevrons. Flying over one costs you its boost.
 
 Amber rewards let you strengthen the sling, reduce drag on the hull or fit a faster-turning fin. Pause to bank a partial ride. Best distance, amber, gear and preferences stay on the device. Interrupted runs pause while the app remains in memory.
 
@@ -26,9 +36,9 @@ The [iOS workflow](.github/workflows/ios.yml) is set up for public main-branch p
 
 On a Mac with current Swift command-line tools, run these scripts from the repository root.
 
-- `bash Tests/check.sh` exercises the course, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
-- `bash Tests/capture.sh` renders ten fixed screen states in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
-- `bash Tests/preview.sh` builds **Tidefall Preview.app** for the current Mac. Click and hold to launch, drag to carve, click to jump. Move any previous preview aside before rebuilding.
+- `bash Tests/check.sh` exercises keyboard and touch controls, the course, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
+- `bash Tests/capture.sh` renders eleven fixed screen states in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
+- `bash Tests/preview.sh` builds **Tidefall Preview.app** for the current Mac. Move any previous preview aside before rebuilding.
 
 The macOS preview shares the SwiftUI game code. It omits the iOS Metal water shader and haptics. The simulator and real hardware are still needed to qualify touch response, frame pacing, speaker mix and interruptions. The generated `.build` directory and local preview app are disposable after testing.
 
@@ -37,6 +47,6 @@ The macOS preview shares the SwiftUI game code. It omits the iOS Metal water sha
 - **Voyage.swift** runs the physics in 1/120-second steps. A shared course supplies both projected artwork and collision checks.
 - **Seascape.swift** combines perspective-projected sprites with [original generated panoramas](ART.md), moving flocks, spray and camera motion. **Water.metal** computes surface normals and shifting reflections.
 - **Instrument.swift** creates the musical notes and effects in memory. The pulse follows speed, the harmony changes along the coast, and amber pickups and current chains play additional notes. The mix responds to the board's turn and height. Music, effects and haptics have independent controls.
-- **Session.swift** coordinates input, fixed steps, audio and local rewards. **Interface.swift** draws the controls and menus.
+- **Keyboard.swift** handles physical keyboards. **Session.swift** coordinates input, fixed steps, audio and local rewards. **Interface.swift** draws the controls and menus.
 
 The game works offline, with no advertising, tracking, accounts or in-app purchases. The [privacy manifest](Tidefall/PrivacyInfo.xcprivacy) declares app-local preferences and elapsed-time measurement under [Apple's API reason categories](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype).

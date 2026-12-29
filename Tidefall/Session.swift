@@ -10,6 +10,14 @@ final class Session: ObservableObject {
     @Published var ride = Voyage()
     @Published var clock = 0.0
     @Published var tension = 0.0
+    let keyboard = SurfKeyboard()
+    #if os(macOS)
+    let hasKeyboard = true
+    #else
+    @Published var hasKeyboard = false
+    #endif
+    private var held = Set<SurfKey>()
+    private var keyboardCharge = false
     private let store: UserDefaults
     private var start = 0.0, previous = 0.0, accumulator = 0.0
     private var foreground = true
@@ -35,9 +43,12 @@ final class Session: ObservableObject {
         if screen == .drawing { tension = Voyage.tension(clock-start) }
         if screen == .riding {
             accumulator += dt
+            let direction = steeringDirection
             var next = ride
             var events = [Signal]()
             while accumulator >= 1.0/120, !next.finished {
+                // A moving target uses the same turn rate and fin upgrades as dragging.
+                if direction != 0 { next.steer(next.x + 2 * direction) }
                 events += next.step(1.0/120, gear: book)
                 accumulator -= 1.0/120
             }
@@ -48,8 +59,49 @@ final class Session: ObservableObject {
         }
         instrument?.update(ride, screen:screen, book:book, tension:tension)
     }
-    func beginDraw() {
+    private var steeringDirection: Double {
+        let left = held.contains(.left) || held.contains(.a)
+        let right = held.contains(.right) || held.contains(.d)
+        return left == right ? 0 : (left ? -1 : 1)
+    }
+    func isHeld(_ key: SurfKey) -> Bool { held.contains(key) }
+    func clearKeys() {
+        if steeringDirection != 0 { steer(ride.x) }
+        held.removeAll()
+        cancelDraw(keyboard: true)
+    }
+    @discardableResult
+    func key(_ key: SurfKey, down: Bool) -> Bool {
+        guard foreground else { return false }
+        if !down {
+            let prior = steeringDirection
+            guard held.remove(key) != nil else { return false }
+            if prior != 0 && steeringDirection == 0 { steer(ride.x) }
+            if key == .space { release(keyboard: true) }
+            return true
+        }
+        guard !held.contains(key) else { return true }
+        switch (screen, key) {
+        case (.harbor, .space): beginDraw(keyboard: true)
+        case (.drawing, .escape) where keyboardCharge: cancelDraw(keyboard: true)
+        case (.riding, .space), (.riding, .up), (.riding, .w): leap()
+        case (.riding, .left), (.riding, .right), (.riding, .a), (.riding, .d),
+             (.drawing, .left), (.drawing, .right), (.drawing, .a), (.drawing, .d):
+            held.insert(key)
+            if steeringDirection == 0 { steer(ride.x) }
+            return true
+        case (.riding, .escape), (.riding, .p): pause()
+        case (.paused, .escape), (.paused, .p): resume()
+        case (.logbook, .enter): harbor()
+        case (.settings, .escape), (.guide, .escape), (.outfitter, .escape): back()
+        default: return false
+        }
+        held.insert(key)
+        return true
+    }
+    func beginDraw(keyboard: Bool = false) {
         guard screen == .harbor else { return }
+        keyboardCharge = keyboard
         start = clock
         screen = .drawing
     }
@@ -59,8 +111,9 @@ final class Session: ObservableObject {
         tension = 1
         release()
     }
-    func release() {
-        guard screen == .drawing else { return }
+    func release(keyboard: Bool = false) {
+        guard screen == .drawing, keyboardCharge == keyboard else { return }
+        keyboardCharge = false
         ticket = true
         ride.launch(tension, gear:book)
         tension = 0
@@ -68,9 +121,11 @@ final class Session: ObservableObject {
         screen = .riding
         signal(.spring)
     }
-    func cancelDraw() {
-        guard screen == .drawing else { return }
+    func cancelDraw(keyboard: Bool = false) {
+        guard screen == .drawing, keyboardCharge == keyboard else { return }
+        keyboardCharge = false
         tension = 0
+        held.removeAll()
         screen = .harbor
     }
     private var anchor: Double?
@@ -101,6 +156,7 @@ final class Session: ObservableObject {
     func pause() {
         guard screen == .riding else { return }
         endDrag(tap:false)
+        clearKeys()
         screen = .paused
         ride.target = ride.x
         instrument?.stop()
@@ -114,6 +170,7 @@ final class Session: ObservableObject {
         foreground = active
         previous = 0
         if !active {
+            clearKeys()
             cancelDraw()
             pause()
             instrument?.stop()
@@ -126,6 +183,7 @@ final class Session: ObservableObject {
         book.bank = min(99999999,book.bank + ride.haul)
         if ride.arrived { book.passages = min(99999999,book.passages+1) }
         book.save(store)
+        clearKeys()
         screen = .logbook
     }
     func harbor() {

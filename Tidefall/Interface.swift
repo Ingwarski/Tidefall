@@ -83,8 +83,9 @@ private struct LaunchPad: View {
     var body: some View {
         let armed = game.screen == .drawing
         let ready = game.tension >= 0.92
+        let prompt = game.hasKeyboard ? "Hold Space to launch" : "Hold to launch"
         ZStack {
-            GoldButton(text:armed ? (ready ? "Release now!" : "Keep holding") : "Hold to launch",
+            GoldButton(text:armed ? (ready ? "Release now!" : "Keep holding") : prompt,
                        symbol:armed ? "arrow.up" : "play.fill")
             if armed {
                 GeometryReader { frame in
@@ -250,9 +251,12 @@ struct TidefallView: View {
                     RoundControl(symbol:"pause.fill",name:"Pause",action:game.pause).padding(pad)
                 }
             if ride.time < 5.5 || ride.impact > 0 {
-                Text(ride.impact > 0 ? "Reef hit · Speed lost" : "Drag to steer    ·    Tap to jump")
+                let hint = game.hasKeyboard ? "← → or A/D   ·   Space jumps   ·   Esc pauses" : "Drag to steer    ·    Tap to jump"
+                Text(ride.impact > 0 ? "Reef hit · Speed lost" : hint)
+                    .lineLimit(1).minimumScaleFactor(0.75)
                     .font(.system(size:14,weight:.semibold))
                     .padding(.vertical,9).padding(.horizontal,16).background(Color.ink.opacity(0.73),in:Capsule())
+                    .frame(maxWidth:max(150, size.width - 320))
                     .position(x:size.width/2,y:pad+22).allowsHitTesting(false)
             }
         }.frame(width:size.width,height:size.height)
@@ -271,12 +275,12 @@ struct TidefallView: View {
                 }.font(.system(size:16,weight:.medium))
                 HStack(spacing:14) {
                     Button { game.show(.outfitter) } label: { Text("Upgrade gear").frame(maxWidth:.infinity,minHeight:50) }
-                    Button(action:game.harbor) { GoldButton(text:"Ride again",symbol:"arrow.clockwise") }
+                    Button(action:game.harbor) { GoldButton(text:game.hasKeyboard ? "Ride again  ↵" : "Ride again",symbol:"arrow.clockwise") }
                 }.frame(maxWidth:430)
             case .paused:
                 heading("Paused")
                 Text("\(Int(game.ride.distance)) m   ·   \(Voyage.shores[game.ride.zone])")
-                Button(action:game.resume) { GoldButton(text:"Resume",symbol:"play.fill") }.frame(width:218)
+                Button(action:game.resume) { GoldButton(text:game.hasKeyboard ? "Resume  ·  Esc" : "Resume",symbol:"play.fill") }.frame(width:218)
                 HStack(spacing:26) {
                     Button("Settings") { game.show(.settings) }
                     Button("End & collect",action:game.bankRun)
@@ -289,11 +293,11 @@ struct TidefallView: View {
             case .guide:
                 heading("How to ride")
                 VStack(alignment:.leading,spacing:compact ? 9 : 17) {
-                    tip("play.fill","Hold to charge. Release when the bar turns green.")
-                    tip("arrow.left.and.right","Drag sideways to steer. Lift to hold your line.")
+                    tip("play.fill", game.hasKeyboard ? "Hold Space. Release when the bar turns green." : "Hold to charge. Release when the bar turns green.")
+                    tip("arrow.left.and.right", game.hasKeyboard ? "Steer with ← and → or A and D. Esc or P pauses." : "Drag sideways to steer. Lift to hold your line.")
                     tip("diamond.fill","Collect amber to upgrade your gear.")
                     tip("chevron.up.2","Ride over turquoise currents to keep speed.")
-                    tip("arrow.up","Tap or swipe up to clear reefs. Reach 1,500 m.")
+                    tip("arrow.up", game.hasKeyboard ? "Jump reefs with Space, ↑ or W. Reach 1,500 m." : "Tap or swipe up to clear reefs. Reach 1,500 m.")
                 }.font(.system(size:compact ? 15 : 17,weight:.medium))
             case .outfitter:
                 HStack(spacing:20) {
