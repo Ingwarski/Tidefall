@@ -1,0 +1,42 @@
+# Tidefall — The Lost Coast
+
+![Tidefall launch screen, overlooking Fern Strait](Preview/Harbor.jpg)
+
+One board, one launch, 1,500 metres of prehistoric coastline. Use the current to reach the far side of an island before the board slows down. A strong start helps, but reading the water matters more. Every stretch can be cleared on the starting board.
+
+## Ride
+
+Hold **Hold to launch** until the bar turns turquoise. Release, then drag left or right anywhere on the playfield. Lift your finger to keep your heading. A tap or an upward flick jumps a reef. Aim to land on the turquoise chevrons. Flying over one costs you its boost.
+
+Amber rewards let you strengthen the sling, reduce drag on the hull or fit a faster-turning fin. Pause to bank a partial ride. Best distance, amber, gear and preferences stay on the device. Interrupted runs pause while the app remains in memory.
+
+![Following an amber trail](Preview/Run.jpg)
+
+| Thunder Arch | Ember Reach |
+| --- | --- |
+| ![Jumping near the storm front](Preview/Thunder.jpg) | ![Racing past a volcanic island at sunset](Preview/Ember.jpg) |
+
+## Build
+
+Open **Tidefall.xcodeproj** with Xcode 16 or newer, select the **Tidefall** scheme and run on an iOS 17+ iPhone or iPad simulator in landscape. For hardware, select your signing team and an available bundle identifier. If the Metal compiler is missing, use [Xcode Components](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components). There are no package dependencies or services to configure.
+
+The [iOS workflow](.github/workflows/ios.yml) is set up for public main-branch pushes or manual dispatch. It checks the Swift simulation, builds for Simulator, checks bundled resources, starts both device families and retains launch screenshots for one day. No distribution signing or deployment is performed.
+
+## Local checks and preview
+
+On a Mac with current Swift command-line tools, run these scripts from the repository root.
+
+- `bash Tests/check.sh` exercises the course, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
+- `bash Tests/capture.sh` renders ten fixed screen states in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
+- `bash Tests/preview.sh` builds **Tidefall Preview.app** for the current Mac. Click and hold to launch, drag to carve, click to jump. Move any previous preview aside before rebuilding.
+
+The macOS preview shares the SwiftUI game code. It omits the iOS Metal water shader and haptics. The simulator and real hardware are still needed to qualify touch response, frame pacing, speaker mix and interruptions. The generated `.build` directory and local preview app are disposable after testing.
+
+## Inside the game
+
+- **Voyage.swift** runs the physics in 1/120-second steps. A shared course supplies both projected artwork and collision checks.
+- **Seascape.swift** combines perspective-projected sprites with [original generated panoramas](ART.md), moving flocks, spray and camera motion. **Water.metal** computes surface normals and shifting reflections.
+- **Instrument.swift** creates the musical notes and effects in memory. The pulse follows speed, the harmony changes along the coast, and amber pickups and current chains play additional notes. The mix responds to the board's turn and height. Music, effects and haptics have independent controls.
+- **Session.swift** coordinates input, fixed steps, audio and local rewards. **Interface.swift** draws the controls and menus.
+
+The game works offline, with no advertising, tracking, accounts or in-app purchases. The [privacy manifest](Tidefall/PrivacyInfo.xcprivacy) declares app-local preferences and elapsed-time measurement under [Apple's API reason categories](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype).

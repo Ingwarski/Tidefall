@@ -1,0 +1,171 @@
+import Foundation
+import AVFoundation
+
+@main
+struct Checks {
+    static func cross(_ charge: Double, _ book: Journal, following: Bool) -> Voyage {
+        var game = Voyage()
+        game.launch(charge,gear:book)
+        var seen = Set<Int>()
+        var ticks = 0
+        while !game.finished {
+            if following, let turn = Voyage.course[game.passed...].first(where: { $0.kind == .current }) {
+                game.steer(turn.x)
+            }
+            let prior = game.distance
+            _ = game.step(1.0/120,gear:book)
+            seen.insert(game.zone)
+            precondition(game.distance >= prior && game.distance <= Voyage.goal && game.speed <= 38)
+            precondition(abs(game.x) <= Voyage.width && game.altitude >= 0)
+            ticks += 1
+            precondition(ticks < 120*160)
+        }
+        print("charge",charge,"steering",following,"gear",book.rig,"distance",Int(game.distance),
+              "amber",game.haul,"zones",seen.sorted(),"best chain",game.longest,"impacts",game.reefs)
+        let total = game.haul
+        precondition(game.step(1.0/120,gear:book).isEmpty && game.haul == total)
+        return game
+    }
+    static func savedProgress(_ defaults: UserDefaults) {
+        var b = Journal()
+        precondition(!b.buy(.board))
+        b.bank = 600
+        for rig in Gear.allCases {
+            for _ in 1...4 { precondition(b.buy(rig)) }
+            precondition(!b.buy(rig))
+        }
+        precondition(b.bank == 600 - 3*(12+30+55+85))
+        b.save(defaults)
+        precondition(Journal.load(defaults) == b)
+        b.rig = []
+        b.save(defaults)
+        precondition(Journal.load(defaults) == Journal())
+        defaults.set(Data("unreadable".utf8), forKey:"tidefall.v1")
+        precondition(Journal.load(defaults) == Journal())
+    }
+    static func physics() {
+        let b = Journal()
+        precondition(Voyage.tension(0) == 0 && Voyage.tension(1.1) == 1 && Voyage.tension(2.4) == 0)
+        let low = cross(0,b,following:false)
+        let full = cross(1,b,following:false)
+        let skilled = cross(1,b,following:true)
+        var pro = b
+        pro.rig = [4,4,4]
+        let equipped = cross(1,pro,following:false)
+        let equippedSkilled = cross(1,pro,following:true)
+        precondition(low.distance < full.distance && full.distance < equipped.distance)
+        precondition(skilled.arrived && skilled.longest == 25 && skilled.reefs == 0)
+        precondition(equippedSkilled.arrived && full.reefs > 0)
+        let reefs = Voyage.course.filter { $0.kind == .reef }
+        for (first,second) in zip(reefs,reefs.dropFirst()) where second.z-first.z < 10 {
+            precondition(abs(first.x-second.x) > first.size+second.size+0.72)
+        }
+        var surface = Voyage()
+        surface.launch(1,gear:b)
+        surface.steer(-20)
+        precondition(surface.target == -Voyage.width)
+        surface.steer(0)
+        for _ in 0..<1200 {
+            if surface.finished || surface.distance >= 94 { break }
+            _ = surface.step(1.0/120,gear:b)
+        }
+        precondition(surface.distance >= 94 && !surface.finished)
+        var flying = surface
+        precondition(flying.jump() && !flying.jump())
+        for _ in 0..<150 {
+            _ = surface.step(1.0/120,gear:b)
+            _ = flying.step(1.0/120,gear:b)
+        }
+        precondition(surface.reefs == 1 && flying.reefs == 0 && flying.altitude == 0)
+        precondition(flying.speed > surface.speed)
+        print("PASS power, finish, gear, current chains, reef damage, jump timing and landing")
+    }
+    @MainActor static func controls(_ defaults: UserDefaults) {
+        let s = Session(store:defaults,audible:false)
+        var time = 100.0
+        func frames(_ n:Int) {
+            for _ in 0..<n { time += 1/60.0; s.advance(to:time) }
+        }
+        s.beginDraw()
+        frames(20)
+        s.active(false)
+        precondition(s.screen == .harbor && s.tension == 0)
+        s.active(true)
+        s.beginDraw()
+        frames(68)
+        precondition(s.tension == 1)
+        s.release()
+        frames(100)
+        precondition(s.screen == .riding && s.ride.distance > 40)
+        precondition(s.ride.altitude == 0)
+        s.drag(offset:3,up:false)
+        s.endDrag(tap:false)
+        s.drag(offset:0.02,up:false)
+        s.endDrag(tap:true)
+        precondition(s.ride.target == 3 && s.ride.vertical > 0)
+        frames(10)
+        precondition(s.ride.altitude > 0 && s.ride.x > 0)
+        s.active(false)
+        precondition(s.screen == .paused)
+        let d = s.ride.distance
+        frames(120)
+        s.active(true)
+        frames(10)
+        precondition(d == s.ride.distance)
+        s.show(.settings)
+        s.toggle(\.music)
+        s.back()
+        s.resume()
+        frames(60)
+        precondition(s.ride.distance > d)
+        s.pause()
+        s.bankRun()
+        let credit = s.book.bank
+        s.bankRun()
+        precondition(s.screen == .logbook && s.book.bank == credit && credit > 0)
+        s.harbor()
+        s.accessibleLaunch()
+        precondition(s.ride.speed == 29)
+        for _ in 0..<6000 where s.screen == .riding {
+            if let next = Voyage.course[s.ride.passed...].first(where: { $0.kind == .current }) {
+                s.steer(next.x)
+            }
+            frames(1)
+        }
+        precondition(s.ride.arrived && s.screen == .logbook && s.book.passages == 1)
+        let balance = s.book.bank
+        s.show(.outfitter)
+        s.buy(.sling)
+        s.back()
+        precondition(s.screen == .logbook && s.book.bank == balance-12)
+        s.harbor()
+        s.accessibleLaunch()
+        frames(75)
+        precondition(s.ride.altitude == 0)
+        s.drag(offset:4,up:true)
+        precondition(s.ride.vertical > 0 && s.ride.target == 4)
+        s.endDrag(tap:false)
+        let restored = Session(store:defaults,audible:false)
+        precondition(restored.book == s.book && !restored.book.music && restored.book.best == 1500)
+        print("PASS touch handlers, interrupted charge, pause, end once, replay, finish, purchase and relaunch")
+    }
+    static func acousticCheck() {
+        let clips = Resonance.frequencies.map(Resonance.key) + Resonance.Sound.allCases.map(Resonance.effect)
+        for clip in clips {
+            let samples = UnsafeBufferPointer(start:clip.floatChannelData![0], count:Int(clip.frameLength))
+            precondition(samples.first == 0 && samples.last == 0)
+            precondition(samples.allSatisfy({$0.isFinite && abs($0) < 1}))
+            precondition(samples.contains(where:{abs($0) > 0.025}))
+        }
+        print("PASS",clips.count,"instrument and effect buffers with bounded signal and clean endpoints")
+    }
+    @MainActor static func main() {
+        let suite = "Tidefall.Test.\(UUID().uuidString)"
+        let isolated = UserDefaults(suiteName:suite)!
+        defer { isolated.removePersistentDomain(forName:suite) }
+        physics()
+        savedProgress(isolated)
+        controls(isolated)
+        acousticCheck()
+    }
+}
