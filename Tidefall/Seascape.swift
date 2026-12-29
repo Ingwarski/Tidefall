@@ -66,7 +66,7 @@ private extension CGContext {
 
 struct OceanFrame {
     let zone: Int
-    let optics, movement, viewport, framing: SIMD4<Float>
+    let optics, movement, viewport: SIMD4<Float>
 }
 
 struct Seascape: View {
@@ -106,9 +106,9 @@ struct Seascape: View {
     }
 }
 
-// Camera follows the surfer with a lateral offset so turns move both the board and the shore.
+// The camera follows a fraction of each turn, keeping a straight launch centered.
 // Distance, height and the coordinates of every collision surface are measured in metres.
-private struct Camera {
+struct Camera {
     let run: Voyage
     let time: Double
     let title: Bool
@@ -120,19 +120,11 @@ private struct Camera {
     var bay: Int { (polar ? 3 : 0) + run.zone }
     var bob: Double { quiet ? 0 : sin(1.75*time) * h * 0.0035 }
     var horizon: Double { h*(title ? 0.56 : 0.425) + bob - (quiet ? 0 : run.altitude*h*0.014) }
-    // Look slightly past the rider's shoulder. A row aimed straight away
-    // from the camera otherwise hides its far coins behind the near ones.
-    var chase: Double {
-        if title { return 0 }
-        if quiet { return 1 }
-        let t = min(1,run.time/0.85)
-        return t*t*(3-2*t)
-    }
-    var center: Double { w*(0.557-0.057*chase) + 0.24*zoom*chase }
+    // Keep the vanishing point and the water aligned with the board at neutral.
+    var center: Double { title ? w*0.557 : w*0.5 }
     var zoom: Double { min(h*0.99,w*0.56) * (quiet ? 1 : 1 - run.boost*0.085) }
-    var cameraX: Double { run.x * 0.73 + 6.3*chase }
-    // Keep the board clear of the lower course labels on compact phones.
-    var tail: Double { title ? h*(0.917+tension*0.048) : min(h*0.849,h-80) }
+    var cameraX: Double { run.x * 0.73 }
+    var tail: Double { title ? h*(0.917+tension*0.048) : h*0.849 }
     var wakeOffset: Double { quiet ? 0 : sin(run.distance*0.36 + time*2.3)*0.006*h }
     func project(_ x: Double, _ z: Double) -> CGPoint {
         let ratio = 9.6 / (z + 9.6)
@@ -152,8 +144,7 @@ private struct Camera {
         OceanFrame(zone:bay,
             optics:SIMD4(Float(w),Float(h),Float(horizon),Float(tail)),
             movement:SIMD4(Float(run.distance),Float(cameraX),Float(zoom),Float(time.truncatingRemainder(dividingBy:4096))),
-            viewport:SIMD4(Float(bay),Float(transition),quiet ? 0.4 : 1,Float(flash)),
-            framing:SIMD4(Float(center),Float(run.x*0.73),0,0))
+            viewport:SIMD4(Float(bay),Float(transition),quiet ? 0.4 : 1,Float(flash)))
     }
     func coast(_ c: CGContext) {
         c.interpolationQuality = .high
@@ -191,7 +182,7 @@ private struct Camera {
         let f = title ? 1.036 : 1.055 / (1 - approach*0.315)
         let width = max(w,h*(title ? 1.83 : 1.66))*f
         let bias = polar ? 0.63 : (zone == 0 ? 0.66 : 0.42)
-        let x = (w-width)*bias - run.x*0.73*w*0.0025
+        let x = (w-width)*bias - cameraX*w*0.0025
         let skyH = max(horizon+1,h*waterline*(title ? 1.03 : 0.90)*f)
         // Pin the photographed waterline to the same horizon in every part of the course.
         c.saveGState()

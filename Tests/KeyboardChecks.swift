@@ -130,6 +130,63 @@ extension Checks {
         nativeKeys(defaults)
         #endif
         shopKeys(defaults)
+        straightLine(defaults)
+    }
+
+    @MainActor static func straightLine(_ defaults: UserDefaults) {
+        for level in Level.allCases {
+            let left = Session(store: defaults, audible: false)
+            let right = Session(store: defaults, audible: false)
+            let pair = [left, right]
+            var now = 100.0
+            func frames(_ count: Int, centered: Bool = false) {
+                for _ in 0..<count {
+                    now += 1.0 / 60
+                    for game in pair {
+                        game.advance(to: now)
+                        if centered {
+                            precondition(game.ride.x == 0 && game.ride.lateral == 0 && game.ride.target == 0,
+                                         "Launch and jump must stay centered on \(level)")
+                        }
+                    }
+                }
+            }
+            for game in pair {
+                game.book = Journal()
+                game.select(level)
+                game.advance(to: now)
+                game.key(.space, down: true)
+            }
+            frames(66)
+            for game in pair { game.key(.space, down: false) }
+            frames(60, centered: true)
+            for game in pair {
+                precondition(game.ride.level == level && game.ride.distance > 0 && game.ride.altitude == 0)
+                game.key(.space, down: true)
+                game.key(.space, down: false)
+            }
+            frames(30, centered: true)
+            precondition(pair.allSatisfy { $0.ride.altitude > 0 })
+            frames(42, centered: true)
+            precondition(pair.allSatisfy { $0.ride.altitude == 0 })
+            left.key(.left, down: true)
+            right.key(.d, down: true)
+            frames(12)
+            let stopped = right.ride.x
+            precondition(stopped > 0.1 && abs(left.ride.x + stopped) < 0.0001, "Steering must be symmetric")
+            left.key(.left, down: false)
+            right.active(false)
+            precondition(right.screen == .paused && !right.isHeld(.d))
+            right.active(true)
+            right.resume()
+            for _ in 0..<90 {
+                frames(1)
+                precondition(pair.allSatisfy { $0.screen == .riding })
+                precondition(left.ride.x == -stopped && right.ride.x == stopped,
+                             "Release and focus loss must both stop steering on \(level)")
+            }
+        }
+        print("PASS straight launch, jump, mirrored steering, release and focus loss on both levels")
     }
 
     @MainActor static func shopKeys(_ defaults: UserDefaults) {

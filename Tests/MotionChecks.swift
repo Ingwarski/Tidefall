@@ -64,9 +64,29 @@ enum MotionChecks {
         return (forward, reverse)
     }
 
+    // Follow the board from release through the first boost and jump. A camera
+    // sliding sideways can look like steering even when the physics stay straight.
+    static func checkCenter(_ level: Level) {
+        var ride = Voyage(level: level)
+        ride.speed = 29
+        for t in [0.0, 0.3, 0.85, 2.0, 2.4, 4.0] {
+            ride.time = t
+            ride.distance = ride.speed * t
+            ride.altitude = t == 2.4 ? 1.4 : 0
+            for (w,h) in [(844.0,390.0), (1024,768), (1280,720)] {
+                let camera = Camera(run: ride, time: t, title: false, tension: 0, quiet: false, w: w, h: h)
+                precondition(camera.frame.movement.y == 0, "Water must follow the center line")
+                for z in [0.0, 4, 16, 60, 170] {
+                    precondition(camera.project(0, z).x == w / 2, "Straight ride projected off center")
+                }
+            }
+        }
+    }
+
     @MainActor static func main() {
         precondition(Seascape.ocean != nil, "Motion checks require the Metal ocean pipeline")
         for level in Level.allCases {
+            checkCenter(level)
             for distance in [72.0, 627, 1183] {
                 let a = frame(distance,level)
                 precondition(a == frame(distance,level), "Repeated render changed while motion was frozen")
@@ -81,6 +101,6 @@ enum MotionChecks {
                 }
             }
         }
-        print("PASS repeatable render, downward water flow and outward shore motion on both sides")
+        print("PASS centered camera, repeatable render, downward water flow and outward shore motion on both sides")
     }
 }

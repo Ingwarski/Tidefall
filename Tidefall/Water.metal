@@ -5,7 +5,6 @@ struct OceanFrame {
     float4 optics;    // width, height, horizon and board waterline in points
     float4 movement;  // metres travelled, camera X, focal length, seconds
     float4 viewport;  // shore index, transition, wave strength, lightning
-    float4 framing;   // principal point X, distant panorama tracking X
 };
 
 struct Ray {
@@ -32,9 +31,7 @@ struct Sea {
 static Sea surface(float2 p, constant OceanFrame &f) {
     float height = f.optics.w - f.optics.z;
     float d = min(400.0,9.6 * height / max(p.y - f.optics.z, 0.01));
-    // Same principal point as Camera.project for the offset chase view.
-    float center = f.framing.x;
-    float2 xz = float2((p.x - center) * d/f.movement.z + f.movement.y,
+    float2 xz = float2((p.x - 0.5*f.optics.x) * d/f.movement.z + f.movement.y,
                        d - 9.6 + f.movement.x);
     float t = f.movement.w;
     // Deep-water dispersion, with a shorter cross swell to break up the long crests.
@@ -77,7 +74,7 @@ static float3 bay(texture2d<float> coast, float2 p, constant OceanFrame &f, Sea 
     float width = max(size.x,size.y*1.66) * 1.055 * magnify;
     const float anchors[] = {0.54,0.58,0.43,0.60,0.51,0.54};
     float anchor = anchors[zone];
-    float x = (p.x - (size.x-width)*anchor + f.framing.y*size.x*0.003) / width;
+    float x = (p.x - (size.x-width)*anchor + f.movement.y*size.x*0.003) / width;
     float skyHeight = max(horizon+1.0,size.y * waterline * 0.93 * magnify);
     float y = p.y - horizon;
     if (y <= 0) {

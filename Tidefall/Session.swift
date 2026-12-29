@@ -67,8 +67,14 @@ final class Session: ObservableObject {
         return left == right ? 0 : (left ? -1 : 1)
     }
     func isHeld(_ key: SurfKey) -> Bool { held.contains(key) }
+    private func stopSteering() {
+        guard screen == .riding else { return }
+        // Cancel the turn velocity as well as the target, so release holds this line.
+        ride.target = ride.x
+        ride.lateral = 0
+    }
     func clearKeys() {
-        if steeringDirection != 0 { steer(ride.x) }
+        if steeringDirection != 0 { stopSteering() }
         held.removeAll()
         cancelDraw(keyboard: true)
     }
@@ -78,7 +84,7 @@ final class Session: ObservableObject {
         if !down {
             let prior = steeringDirection
             guard held.remove(key) != nil else { return false }
-            if prior != 0 && steeringDirection == 0 { steer(ride.x) }
+            if prior != 0 && steeringDirection == 0 { stopSteering() }
             if key == .space { release(keyboard: true) }
             return true
         }
@@ -92,7 +98,7 @@ final class Session: ObservableObject {
         case (.riding, .left), (.riding, .right), (.riding, .a), (.riding, .d),
              (.drawing, .left), (.drawing, .right), (.drawing, .a), (.drawing, .d):
             held.insert(key)
-            if steeringDirection == 0 { steer(ride.x) }
+            if steeringDirection == 0 { stopSteering() }
             return true
         case (.riding, .escape), (.riding, .p): pause()
         case (.paused, .escape), (.paused, .p): resume()
