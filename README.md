@@ -32,7 +32,7 @@ The Lost Coast teaches current chains. The Ice Passage adds three full-width jum
 | Jump four fallen trees on the way to Firefly Lagoon. | Clear five sandstone ledges before Sunset Spires. |
 | **5 · The Drowned City** | **6 · Stormbreak** |
 | ![Moonlit Temple in The Drowned City](Preview/Level5-3.jpg) | ![A breaker at Basalt Point](Preview/Jump6.jpg) |
-| Dodge pillars and jump six sunken walls. | Time seven breakers in driving rain. |
+| Jump the six sunken walls. In the Aqueduct, clear the wall at 860 m, then watch for the mosasaur at 952 m. | Time seven breakers in driving rain. |
 | **7 · The Crystal Deep** | **8 · The Ash Coast** |
 | ![Purple crystals at Amethyst Hall](Preview/Level7-2.jpg) | ![Volcanic shore at Lava Falls](Preview/Level8-2.jpg) |
 | Cross eight crystal seams through the caves. | Surf past Lava Falls over nine molten ridges. |

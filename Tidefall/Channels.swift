@@ -101,7 +101,10 @@ extension Level {
         return zip(turns,level.world.gold).map { Fork(level.world.lanes, turn:$0, gold:$1) }
     }
     private static let swells: [[Wake]] = allCases.map { level in
-        [5,13,21].map { Wake(level,turn:$0) }
+        // Give the Aqueduct wall its own approach. The mosasaur
+        // pass follows the wall at 952 m, clear of the landing.
+        let middle = level == .ruins ? 15 : 13
+        return [5,middle,21].map { Wake(level,turn:$0) }
     }
     var forks: [Fork] { Self.routes[rawValue-1] }
     var wakes: [Wake] { Self.swells[rawValue-1] }

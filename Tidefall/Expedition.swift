@@ -103,6 +103,10 @@ extension Voyage {
             route.append(Mark(.current,lane,z+50))
             if let fork = level.forks.first(where: { $0.exit == z+50 }) {
                 route.append(Mark(.reef,fork.goldX,fork.rockZ,Fork.radius-0.36))
+            } else if level == .ruins && i == 13 {
+                // A late jump over the old 828 m reef landed against the
+                // 860 m wall. Put the reef beside the 797 m coin arc instead.
+                route.append(Mark(.reef,0,middle,1.31+0.04*level.difficulty))
             } else if i > 0 {
                 // Paired outcrops tighten from a broad bend to a narrow gate.
                 // Leave a continuous safe line down the middle of the current.

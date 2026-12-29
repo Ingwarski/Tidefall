@@ -1,7 +1,47 @@
 import Foundation
 
 extension Checks {
+    // Play through the approach, allowing 300 ms to react to each jump.
+    // A test starting just before the wall misses a conflicting earlier cue.
+    static func aqueductWall() {
+        for rank in [0,4] {
+            var gear = Journal()
+            gear.rig = Array(repeating:rank,count:Gear.allCases.count)
+            for speed in [24.0,32,38] {
+                for x in [-3.5,-2.35,0] {
+                    var v = Voyage(level:.ruins)
+                    v.launch(1,gear:gear)
+                    v.speed = speed
+                    v.vertical = 0
+                    v.distance = 711
+                    v.passed = v.marks.prefix { $0.z <= v.distance }.count
+                    v.x = x
+                    v.steer(x)
+                    var reaction = 0, jumps = 0
+                    var warned = false
+                    while !v.finished && v.distance < 875 {
+                        if v.distance > 740 && v.shelfWarning != nil { warned = true }
+                        if v.jumpWindow && reaction == 0 { reaction = 36 }
+                        _ = v.step(1.0/120,gear:gear)
+                        if reaction > 0 {
+                            reaction -= 1
+                            if reaction == 0 {
+                                if v.distance > 800 { precondition(warned && v.shelfAhead) }
+                                precondition(v.jumpWindow && v.jump())
+                                jumps += 1
+                            }
+                        }
+                    }
+                    precondition(!v.finished && v.crash == nil && v.shelvesCleared == 2 && v.lastShelf == 860)
+                    precondition(jumps == (x == 0 ? 3 : 2))
+                }
+            }
+        }
+        print("PASS 18 continuous approaches to the 860 m wall with 300 ms reaction time")
+    }
+
     @MainActor static func ice(_ defaults: UserDefaults) {
+        aqueductWall()
         // Every full-width hazard must stop the ride at its crossing plane,
         // even with all gear equipped and the board at the edge of the course.
         var barriers = 0
