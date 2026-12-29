@@ -159,6 +159,7 @@ struct TidefallView: View {
                 switch game.screen {
                 case .harbor,.drawing: harbor(size)
                 case .riding: gauges(size)
+                case .outfitter: outfitter(size)
                 default: panel(size)
                 }
             }
@@ -205,7 +206,7 @@ struct TidefallView: View {
                 LaunchPad(game:game,compact:unit < 285).frame(width:max(185,unit*0.80))
                 if game.screen != .drawing {
                     Button { game.show(.outfitter) } label: {
-                        Label("Upgrade gear",systemImage:"arrow.up.circle")
+                        Label(game.hasKeyboard ? "Upgrade gear  ·  G" : "Upgrade gear",systemImage:"arrow.up.circle")
                             .font(.system(size:15,weight:.medium))
                             .frame(minWidth:148,minHeight:44).contentShape(Rectangle())
                     }.shadow(radius:4).padding(.top,7)
@@ -281,19 +282,26 @@ struct TidefallView: View {
                             .font(.system(size:13,weight:.medium).monospacedDigit())
                     }.shadow(color:.black,radius:3)
                     Spacer()
-                    if ride.chain > 0 {
-                        Text("Current ×\(ride.chain)").font(.system(size:17,weight:.semibold))
-                            .foregroundStyle(Color.aqua).shadow(color:.black,radius:3)
-                    }
+                    VStack(alignment:.trailing,spacing:6) {
+                        if ride.airCoins > 0 {
+                            Label(ride.airCoins == 1 ? "1 coin" : "\(ride.airCoins) coins",systemImage:"circle.inset.filled")
+                                .foregroundStyle(Color.gold).font(.system(size:15,weight:.semibold))
+                        }
+                        if ride.chain > 0 {
+                            Text("Current ×\(ride.chain)").font(.system(size:17,weight:.semibold))
+                                .foregroundStyle(Color.aqua)
+                        }
+                    }.shadow(color:.black,radius:3)
                 }
             }.padding(pad).allowsHitTesting(false)
                 .overlay(alignment:.topTrailing) {
                     // Reserve only the pause target. The rest of the HUD passes drags to the board.
                     RoundControl(symbol:"pause.fill",name:"Pause",action:game.pause).padding(pad)
                 }
-            if let hint = rideHint(ride) {
+            let cue = ride.coinCue(gear:game.book)
+            if let hint = rideHint(ride,cue) {
                 Text(hint)
-                    .foregroundStyle(ride.jumpWindow ? Color.gold : (ride.clearance > 0 ? .aqua : .pearl))
+                    .foregroundStyle(ride.jumpWindow || cue?.takeoff == true ? Color.gold : (ride.clearance > 0 || ride.coinFlash > 0 ? .aqua : .pearl))
                     .lineLimit(1).minimumScaleFactor(0.75)
                     .font(.system(size:14,weight:.semibold))
                     .padding(.vertical,9).padding(.horizontal,16).background(Color.ink.opacity(0.73),in:Capsule())
@@ -303,19 +311,39 @@ struct TidefallView: View {
         }.frame(width:size.width,height:size.height)
     }
 
-    private func rideHint(_ ride: Voyage) -> String? {
+    private func rideHint(_ ride: Voyage, _ cue: Voyage.CoinCue?) -> String? {
         let ice = ride.level == .ice
-        if ride.impact > 0 { return ice ? "Ice hit · Speed lost" : "Reef hit · Speed lost" }
         if ride.jumpWindow {
             let hazard = ride.shelfAhead ? "Ice shelf" : (ice ? "Ice floe" : "Reef")
             return game.hasKeyboard ? "\(hazard)  ·  Press Space" : "\(hazard)  ·  Tap to jump"
         }
-        if ride.clearance > 0 {
-            if ride.clearedShelf { return "Shelf cleared  ·  +\(Voyage.shelfBonus) amber" }
-            return ice ? "Ice floe cleared" : "Reef cleared"
+        // In a fast sequence, never leave the previous reward or impact
+        // covering the moment when the player should jump for the next stack.
+        if cue?.takeoff != true {
+            if ride.impact > 0 { return ice ? "Ice hit · Speed lost" : "Reef hit · Speed lost" }
+            if ride.coinFlash > 0 {
+                let coins = ride.lastCoins
+                let shelf = ride.clearedShelf ? Voyage.shelfBonus : 0
+                let reward = coins * Voyage.coinValue + shelf
+                let subject = (shelf > 0 ? "Shelf + " : "") + (coins == 1 ? "1 coin" : "\(coins) coins")
+                return "\(subject)  ·  +\(reward) amber"
+            }
+            if ride.clearance > 0 {
+                if ride.clearedShelf { return "Shelf cleared  ·  +\(Voyage.shelfBonus) amber" }
+                return ice ? "Ice floe cleared" : "Reef cleared"
+            }
+            if let metres = ride.shelfWarning { return "Ice shelf in \(metres) m" }
         }
-        if let metres = ride.shelfWarning { return "Ice shelf in \(metres) m" }
-        if ride.time < 5.5 {
+        switch cue {
+        case .approach(let metres): return "Coins in \(metres) m"
+        case .left: return "←  Steer left for coins"
+        case .right: return "Steer right for coins  →"
+        case .jumpLeft: return game.hasKeyboard ? "Coins  ·  ← + Space" : "Swipe up and left"
+        case .jumpRight: return game.hasKeyboard ? "Coins  ·  → + Space" : "Swipe up and right"
+        case .jump: return game.hasKeyboard ? "Jump for coins  ·  Space" : "Tap to jump for coins"
+        case nil: break
+        }
+        if ride.time < 5.5 && !ride.jumping && ride.airCoins == 0 {
             return game.hasKeyboard ? "← → or A/D   ·   Space jumps   ·   Esc pauses" : "Drag to steer    ·    Tap to jump"
         }
         return nil
@@ -332,6 +360,12 @@ struct TidefallView: View {
                     Label("+\(game.ride.haul) amber",systemImage:"diamond.fill").foregroundStyle(Color.gold)
                     Text("Best chain  ×\(game.ride.longest)")
                 }.font(.system(size:16,weight:.medium))
+                if game.ride.airCoins > 0 {
+                    let count = game.ride.airCoins
+                    Label("\(count) jump \(count == 1 ? "coin" : "coins")  ·  \(game.ride.coinAmber) amber included",
+                          systemImage:"circle.inset.filled")
+                        .font(.system(size:14,weight:.medium)).foregroundStyle(Color.gold)
+                }
                 if game.canAdvance {
                     Text("Next  ·  The Ice Passage").foregroundStyle(Color.aqua)
                 } else if game.ride.level == .ice {
@@ -341,7 +375,7 @@ struct TidefallView: View {
                     if game.canAdvance {
                         Button(action:game.harbor) { Text("Ride again").frame(maxWidth:.infinity,minHeight:50) }
                     } else {
-                        Button { game.show(.outfitter) } label: { Text("Upgrade gear").frame(maxWidth:.infinity,minHeight:50) }
+                        Button { game.show(.outfitter) } label: { Text(game.hasKeyboard ? "Upgrade gear  ·  G" : "Upgrade gear").frame(maxWidth:.infinity,minHeight:50) }
                     }
                     Button(action:game.continueRide) {
                         GoldButton(text:(game.canAdvance ? "Level 2" : "Ride again") + (game.hasKeyboard ? "  ↵" : ""),
@@ -366,7 +400,7 @@ struct TidefallView: View {
                 VStack(alignment:.leading,spacing:compact ? 9 : 17) {
                     tip("play.fill", game.hasKeyboard ? "Hold Space. Release when the bar turns green." : "Hold to charge. Release when the bar turns green.")
                     tip("arrow.left.and.right", game.hasKeyboard ? "Steer with ← and → or A and D. Esc or P pauses." : "Drag sideways to steer. Lift to hold your line.")
-                    tip("diamond.fill","Collect amber to upgrade your gear.")
+                    tip("circle.inset.filled","Jump for gold coins. Each earns \(Voyage.coinValue) amber for gear.")
                     tip("chevron.up.2","Ride over turquoise currents to keep speed.")
                     if game.ride.level == .ice {
                         tip("snowflake",game.hasKeyboard ? "Jump shelves with Space, ↑ or W for \(Voyage.shelfBonus) amber." : "Tap or swipe up to jump shelves for \(Voyage.shelfBonus) amber.")
@@ -374,12 +408,6 @@ struct TidefallView: View {
                         tip("arrow.up", game.hasKeyboard ? "Jump reefs with Space, ↑ or W. Reach 1,500 m." : "Tap or swipe up to clear reefs. Reach 1,500 m.")
                     }
                 }.font(.system(size:compact ? 15 : 17,weight:.medium))
-            case .outfitter:
-                HStack(spacing:20) {
-                    heading("Upgrade gear")
-                    AmberCount(count:game.book.bank)
-                }
-                ForEach(Gear.allCases, id:\.rawValue) { item in row(item) }
             default: EmptyView()
             }
         }
@@ -407,30 +435,77 @@ struct TidefallView: View {
             Text(message).fixedSize(horizontal:false,vertical:true)
         }
     }
-    private func row(_ item: Gear) -> some View {
-        let price = game.book.cost(item)
-        let canBuy = price.map { $0 <= game.book.bank } ?? false
-        return HStack(spacing:12) {
-            Image(systemName:item.symbol).foregroundStyle(Color.gold).frame(width:26)
-            VStack(alignment:.leading,spacing:4) {
-                HStack {
-                    Text(item.name).font(.system(size:17,weight:.bold))
-                    HStack(spacing:4) {
-                        ForEach(0..<4,id:\.self) { n in
-                            Capsule().fill(game.book.rig[item.rawValue]>n ? Color.gold : Color.white.opacity(0.27))
-                                .frame(width:14,height:5)
+    private func outfitter(_ size: CGSize) -> some View {
+        let compact = size.height < 400 || size.width < 690
+        let gap: CGFloat = compact ? 8 : 13
+        let rows = Gear.allCases.count / 2
+        let height = min(92,max(48,(size.height - (compact ? 133 : 175))/CGFloat(rows)))
+        return VStack(spacing:gap) {
+            HStack(spacing:12) {
+                Text("Upgrade gear").font(.custom("Baskerville-SemiBold",size:compact ? 27 : 34))
+                Text("Effects per rank").font(.system(size:compact ? 12 : 14,weight:.medium))
+                    .foregroundStyle(Color.pearl.opacity(0.75))
+                Spacer()
+                AmberCount(count:game.book.bank)
+                RoundControl(symbol:"xmark",name:"Back",action:game.back)
+            }
+            HStack(spacing:gap) {
+                ForEach(0..<2,id:\.self) { column in
+                    VStack(spacing:gap) {
+                        ForEach(0..<rows,id:\.self) { row in
+                            gearCard(Gear.allCases[column*rows+row],compact:compact)
+                                .frame(height:height)
                         }
                     }
                 }
-                Text(item.detail).font(.system(size:14)).opacity(0.8)
             }
-            Spacer()
+            Text(game.hasKeyboard ? "Arrows to choose     ·     Enter to upgrade     ·     Esc to return" : "Tap a price to buy one rank. Upgrades work on both levels.")
+                .font(.system(size:compact ? 12 : 14,weight:.medium))
+                .foregroundStyle(Color.pearl.opacity(0.8)).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .padding(compact ? 12 : 22)
+        .frame(width:min(size.width-24,780))
+        .background(Color.ink.opacity(0.94),in:RoundedRectangle(cornerRadius:24))
+        .overlay(RoundedRectangle(cornerRadius:24).stroke(Color.pearl.opacity(0.22)))
+        .frame(width:size.width,height:size.height)
+    }
+
+    private func gearCard(_ item: Gear, compact: Bool) -> some View {
+        let price = game.book.cost(item)
+        let canBuy = price.map { $0 <= game.book.bank } ?? false
+        let selected = game.hasKeyboard && game.selectedGear == item
+        let rank = game.book.rank(item)
+        let accent: Color = item.rawValue < 3 ? .gold : .aqua
+        return HStack(spacing:compact ? 8 : 12) {
+            Image(systemName:item.symbol).foregroundStyle(accent)
+                .font(.system(size:compact ? 16 : 21,weight:.medium))
+                .frame(width:compact ? 20 : 29)
+            VStack(alignment:.leading,spacing:compact ? 3 : 6) {
+                Text(item.name).font(.system(size:compact ? 15 : 18,weight:.bold))
+                Text(item.detail).font(.system(size:compact ? 12 : 14)).opacity(0.85)
+                HStack(spacing:4) {
+                    ForEach(0..<4,id:\.self) { n in
+                        Capsule().fill(rank > n ? accent : Color.white.opacity(0.21))
+                            .frame(width:compact ? 16 : 21,height:4)
+                    }
+                }.accessibilityElement().accessibilityLabel("Rank \(rank) of 4")
+            }.lineLimit(1).minimumScaleFactor(0.76)
+            Spacer(minLength:0)
             Button { game.buy(item) } label: {
-                Label(price.map(String.init) ?? "Max",systemImage:price == nil ? "checkmark" : "diamond.fill")
-                    .font(.system(size:16,weight:.bold)).frame(width:96,height:44)
-                    .foregroundStyle(canBuy ? Color.ink : Color.pearl.opacity(0.67))
-                    .background(canBuy ? Color.gold : Color.white.opacity(0.14),in:Capsule())
-            }.disabled(!canBuy).accessibilityLabel("Upgrade \(item.name) for \(price ?? 0) amber")
-        }.frame(minHeight:52)
+                HStack(spacing:5) {
+                    Image(systemName:price == nil ? "checkmark" : "diamond.fill")
+                        .font(.system(size:12))
+                    Text(price.map(String.init) ?? "Max")
+                }.font(.system(size:compact ? 14 : 16,weight:.bold))
+                    .frame(width:compact ? 62 : 78,height:44)
+                    .foregroundStyle(canBuy ? Color.ink : Color.pearl.opacity(0.7))
+                    .background(canBuy ? Color.gold : Color.white.opacity(0.12),in:Capsule())
+            }.disabled(!canBuy)
+                .accessibilityLabel(price.map { "Upgrade \(item.name) for \($0) amber" } ?? "\(item.name) at maximum rank")
+        }.padding(.horizontal,compact ? 10 : 16)
+            .frame(maxWidth:.infinity,maxHeight:.infinity)
+            .background(selected ? accent.opacity(0.13) : Color.white.opacity(0.055),in:RoundedRectangle(cornerRadius:14))
+            .overlay(RoundedRectangle(cornerRadius:14).stroke(selected ? accent : Color.white.opacity(0.11),
+                                                              lineWidth:selected ? 1.6 : 0.7))
     }
 }

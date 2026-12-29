@@ -229,6 +229,7 @@ private struct Camera {
                     }
                     rock(c, m.size, m.kind == .reef, m.x < 0)
                 case .amber: amber(c, i)
+                case .coins: coins(c, m.z)
                 case .current: current(c)
                 }
                 c.restoreGState()
@@ -400,6 +401,56 @@ private struct Camera {
         c.strokePath()
     }
 
+    // Coins have a dark edge, a moving highlight and a diamond stamped into
+    // both faces. The three heights use the same ordering as the physics.
+    private static let gold = CGGradient(colorSpace:CGColorSpaceCreateDeviceRGB(),
+        colorComponents:[1,0.99,0.71,1, 1,0.79,0.12,1, 0.96,0.39,0.01,1],
+        locations:[0,0.42,1], count:3)!
+
+    private func coins(_ c: CGContext, _ z: Double) {
+        let phase = quiet ? 0 : time*3.5 + z*0.2
+        // The broken reflection anchors the column to its lane on the water.
+        for k in 0..<6 {
+            let i = Double(k)
+            c.color(1,0.74,0.13,0.60-i*0.09)
+            c.oval(0.12*sin(i+phase),0.16*i,0.46-i*0.06,0.052)
+        }
+        for i in Voyage.coinHeights.indices {
+            let a = phase + Double(i)*0.59
+            let height = 2.38 + Double(i)*1.22
+            c.saveGState()
+            c.translateBy(x:0,y:-height - 0.055*sin(phase))
+            for ring in 1...4 {
+                let r = 0.54 + Double(ring)*0.14
+                c.color(1,0.64,0.07,0.075)
+                c.oval(0,0,r,r)
+            }
+            c.scaleBy(x:0.79+0.19*cos(a),y:1)
+            c.color(0.24,0.09,0.01,0.94)
+            c.oval(0,0.055,0.57,0.57)
+            c.color(0.92,0.42,0.01,1)
+            c.oval(0,0.04,0.53,0.53)
+            c.color(1,0.99,0.78,1)
+            c.oval(0,-0.035,0.53,0.53)
+            c.color(0.72,0.33,0.02,1)
+            c.oval(0,0,0.45,0.45)
+            c.saveGState()
+            c.addEllipse(in:CGRect(x:-0.40,y:-0.40,width:0.8,height:0.8))
+            c.clip()
+            c.drawLinearGradient(Self.gold,start:CGPoint(x:-0.25,y:-0.40),end:CGPoint(x:0.21,y:0.4),options:[])
+            c.restoreGState()
+            c.color(0.73,0.26,0.01,1)
+            c.polygon([CGPoint(x:0,y:-0.31),CGPoint(x:0.21,y:0),CGPoint(x:0,y:0.31),CGPoint(x:-0.21,y:0)])
+            c.color(1,0.87,0.3,1)
+            c.polygon([CGPoint(x:0,y:-0.21),CGPoint(x:0.14,y:0),CGPoint(x:0,y:0.21)])
+            let gleam = 0.12 + 0.19*pow(max(0,cos(2*a)),4)
+            c.color(1,1,0.92,1)
+            c.oval(-0.35,-0.36,gleam*0.83,0.038)
+            c.oval(-0.35,-0.36,0.038,gleam)
+            c.restoreGState()
+        }
+    }
+
     private func current(_ c: CGContext) {
         for n in 0..<3 {
             let y = Double(n)*0.36 - 0.78
@@ -513,6 +564,18 @@ private struct Camera {
         c.rotate(by:lean)
         c.place(art.rider,-size*0.5,-size,size,size)
         c.restoreGState()
+        if !quiet && run.coinFlash > 0.48 {
+            let progress = (1-run.coinFlash)/0.52
+            for i in 0..<(run.lastCoins*7) {
+                let a = Double(i)*2.4
+                let r = size*(0.15+progress*(0.55+0.18*cos(13*a)))
+                let px = sx+cos(a)*r, py = sy-size*0.6+sin(a)*r-size*progress*0.31
+                let ray = (1-progress)*size*0.055
+                c.color(1,0.77+0.19*cos(a),0.22,1-progress)
+                c.oval(px,py,ray,ray*0.32)
+                c.oval(px,py,ray*0.32,ray)
+            }
+        }
         if run.glint > 0 {
             for i in 0..<14 {
                 let k = Double(i)*2.4, r = size*(0.28-run.glint)*2

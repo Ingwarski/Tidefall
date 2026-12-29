@@ -7,6 +7,7 @@ import UIKit
 final class Session: ObservableObject {
     @Published var screen: Screen = .harbor
     @Published var book: Journal
+    @Published var selectedGear: Gear = .sling
     @Published var ride = Voyage()
     @Published var clock = 0.0
     @Published var tension = 0.0
@@ -96,6 +97,10 @@ final class Session: ObservableObject {
         case (.riding, .escape), (.riding, .p): pause()
         case (.paused, .escape), (.paused, .p): resume()
         case (.logbook, .enter): continueRide()
+        case (.harbor, .g), (.logbook, .g): show(.outfitter)
+        case (.outfitter, .up), (.outfitter, .down), (.outfitter, .left), (.outfitter, .right):
+            moveGear(key)
+        case (.outfitter, .enter): buy(selectedGear)
         case (.settings, .escape), (.guide, .escape), (.outfitter, .escape): back()
         default: return false
         }
@@ -219,9 +224,30 @@ final class Session: ObservableObject {
         returnTo = screen
         screen = page
     }
-    func back() { screen = returnTo }
+    func back() {
+        if screen == .outfitter {
+            // Don't steer the next ride with a held menu arrow.
+            held.subtract([.left, .right, .up, .down])
+        }
+        screen = returnTo
+    }
+    private func moveGear(_ key: SurfKey) {
+        // The two columns follow Gear.allCases, top to bottom.
+        let rows = Gear.allCases.count / 2
+        let index = selectedGear.rawValue
+        let row = index % rows
+        switch key {
+        case .left: selectedGear = Gear.allCases[row]
+        case .right: selectedGear = Gear.allCases[rows + row]
+        case .up where row > 0: selectedGear = Gear.allCases[index - 1]
+        case .down where row < rows - 1: selectedGear = Gear.allCases[index + 1]
+        default: break
+        }
+    }
     func buy(_ item: Gear) {
-        guard screen == .outfitter, book.buy(item) else { return }
+        guard screen == .outfitter else { return }
+        selectedGear = item
+        guard book.buy(item) else { return }
         book.save(store)
         signal(.purchase)
     }

@@ -5,12 +5,13 @@ import Carbon.HIToolbox
 #endif
 
 enum SurfKey: Hashable {
-    case space, left, right, a, d, up, w, escape, p, enter, one, two
+    case space, left, right, a, d, up, down, w, escape, p, g, enter, one, two
 
     static let hardware: [GCKeyCode: SurfKey] = [
         .one: .one, .two: .two,
         .spacebar: .space, .leftArrow: .left, .rightArrow: .right,
         .keyA: .a, .keyD: .d, .upArrow: .up, .keyW: .w,
+        .downArrow: .down, .keyG: .g,
         .escape: .escape, .keyP: .p, .returnOrEnter: .enter, .keypadEnter: .enter
     ]
 
@@ -20,6 +21,7 @@ enum SurfKey: Hashable {
         kVK_ANSI_1: .one, kVK_ANSI_2: .two,
         kVK_Space: .space, kVK_LeftArrow: .left, kVK_RightArrow: .right,
         kVK_ANSI_A: .a, kVK_ANSI_D: .d, kVK_UpArrow: .up, kVK_ANSI_W: .w,
+        kVK_DownArrow: .down, kVK_ANSI_G: .g,
         kVK_Escape: .escape, kVK_ANSI_P: .p, kVK_Return: .enter, kVK_ANSI_KeypadEnter: .enter
     ]
     #endif

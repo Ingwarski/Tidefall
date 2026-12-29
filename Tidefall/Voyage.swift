@@ -3,33 +3,50 @@ import Foundation
 enum Screen { case harbor, drawing, riding, paused, outfitter, logbook, guide, settings }
 enum Signal: Equatable { case spring, leap, settle, amber, current, rock, landfall, purchase }
 enum Gear: Int, CaseIterable {
-    case sling, board, fin
-    var name: String { ["Sling", "Hull", "Fin"][rawValue] }
-    var detail: String { ["Launch faster", "Lose less speed", "Carve tighter turns"][rawValue] }
-    var symbol: String { ["arrow.up.right", "water.waves", "wind"][rawValue] }
+    case sling, board, fin, springs, magnet, guardRails
+
+    // Shop columns and saved ranks both follow this order.
+    var name: String { ["Sling", "Hull", "Fin", "Springs", "Magnet", "Guard rails"][rawValue] }
+    var symbol: String {
+        ["arrow.up.right", "water.waves", "wind", "arrow.up.to.line", "scope", "shield.lefthalf.filled"][rawValue]
+    }
+    var detail: String {
+        switch self {
+        case .sling: return "+2 m/s at launch"
+        case .board: return "−7.5% drag"
+        case .fin: return "Tighter turns"
+        case .springs: return "+10% jump height"
+        case .magnet: return "+0.5 m pickup range"
+        case .guardRails: return "−15% impact loss"
+        }
+    }
 }
 struct Journal: Codable, Equatable {
     var bank = 0, best = 0, passages = 0
     // Optional fields keep saves made before the Ice Passage readable.
     var iceBest: Int?
     var lastLevel: Level?
-    var rig = [0, 0, 0]
+    var rig = Array(repeating: 0, count: Gear.allCases.count)
     var music = true, effects = true, haptics = true
 
     static func load(_ store: UserDefaults) -> Self {
         guard let data = store.data(forKey: "tidefall.v1"),
-              let book = try? JSONDecoder().decode(Journal.self, from: data),
+              var book = try? JSONDecoder().decode(Journal.self, from: data),
               (0...99999999).contains(book.bank), (0...Int(Voyage.goal)).contains(book.best),
               (0...Int(Voyage.goal)).contains(book.iceBest ?? 0),
-              (0...99999999).contains(book.passages), book.rig.count == Gear.allCases.count,
+              (0...99999999).contains(book.passages), [3, Gear.allCases.count].contains(book.rig.count),
               book.rig.allSatisfy({ (0...4).contains($0) }) else { return Self() }
+        // Launch-era saves contain only the sling, hull and fin ranks.
+        if book.rig.count == 3 { book.rig += [0, 0, 0] }
         return book
     }
     func save(_ store: UserDefaults) {
         store.set(try? JSONEncoder().encode(self), forKey: "tidefall.v1")
     }
+    func rank(_ item: Gear) -> Int { rig[item.rawValue] }
+    var pickupRange: Double { 1.65 + 0.5 * Double(rank(.magnet)) }
     func cost(_ item: Gear) -> Int? {
-        let n = rig[item.rawValue]
+        let n = rank(item)
         return n < 4 ? [12, 30, 55, 85][n] : nil
     }
     mutating func buy(_ item: Gear) -> Bool {
@@ -50,7 +67,7 @@ enum Level: Int, CaseIterable, Codable {
 }
 
 struct Mark {
-    enum Kind { case amber, current, reef, headland, shelf }
+    enum Kind { case amber, coins, current, reef, headland, shelf }
     let kind: Kind
     let x, z: Double
     let size: Double
@@ -63,9 +80,19 @@ struct Mark {
 }
 
 struct Voyage {
+    static let coinValue = 2
+    static let coinHeights = [0.55, 1.08, 1.52]
     static let goal = 1500.0
     static let shores = ["Fern Strait", "Thunder Arch", "Ember Reach"]
     static let width = 7.5
+    // Leave room to take the previous current and land before the next one.
+    // The first stack always meets a rider who launches down the centre.
+    private static func placeCoins(in list: inout [Mark], turn: Int, from: Double, to: Double) {
+        guard !turn.isMultiple(of: 2) else { return }
+        let x = turn == 1 ? 0 : from + min(4, max(-4, to-from))
+        list.append(Mark(.coins, x, Double(turn * 60 + (turn == 1 ? 12 : 17))))
+    }
+
     static let course: [Mark] = {
         // Curving strings of amber lead into a current. Each reef leaves a navigable line.
         var list: [Mark] = []
@@ -74,6 +101,7 @@ struct Voyage {
             let z = Double(i * 60)
             let lane = Double(lanes[i])
             let from = Double(lanes[max(0, i-1)])
+            placeCoins(in:&list,turn:i,from:from,to:lane)
             for k in 1...3 {
                 list.append(Mark(.amber, from + (lane-from)*Double(k)/3, z + 8 + 10*Double(k)))
             }
@@ -103,10 +131,12 @@ struct Voyage {
         for (i,lane) in lanes.enumerated() {
             let z = Double(i * 60)
             let from = lanes[max(0,i-1)]
+            placeCoins(in:&list,turn:i,from:from,to:lane)
             let shelf = i == 4 || i == 12 || i == 20
             list.append(Mark(.current, lane, z+50))
             if shelf {
                 list.append(Mark(.shelf, 0, z+20, Voyage.width))
+                list.append(Mark(.coins, lane, z+20))
                 list.append(Mark(.amber, lane, z+6))
                 list.append(Mark(.amber, lane, z+35))
             } else {
@@ -137,6 +167,10 @@ struct Voyage {
     var clearance = 0.0
     var impact = 0.0, boost = 0.0, splash = 0.0, glint = 0.0
     var earned = 0, chain = 0, longest = 0, reefs = 0, passed = 0
+    var airCoins = 0, lastCoins = 0
+    var coinFlash = 0.0
+    var coinAmber: Int { airCoins * Self.coinValue }
+    private(set) var jumping = false
     var shelvesCleared = 0
     var clearedShelf = false
     var finished = false
@@ -144,15 +178,45 @@ struct Voyage {
     var shore: String { level.shores[zone] }
     var nextShore: String { zone + 1 < level.shores.count ? level.shores[zone+1] : "Finish" }
     var metresToNext: Int { Int(ceil(Double(zone+1)*500 - distance)) }
+    // Suppress a takeoff cue while a boost pad is still between us and the stack.
+    // A shelf carries its own jump cue, even when the coins are off to one side.
+    enum CoinCue: Equatable {
+        case approach(Int), left, right, jump, jumpLeft, jumpRight
+        var takeoff: Bool { self == .jump || self == .jumpLeft || self == .jumpRight }
+    }
+    func coinCue(gear: Journal) -> CoinCue? {
+        guard !finished, altitude == 0, vertical == 0, speed > 4.6 else { return nil }
+        var beforeCurrent = false
+        for mark in marks[passed...] {
+            let ahead = mark.z - distance
+            if ahead > min(64, speed*1.7) { break }
+            if mark.kind == .current { beforeCurrent = true }
+            guard mark.kind == .coins else { continue }
+            if ahead < 0.20*speed { return nil }
+            let takeoff = !beforeCurrent && ahead <= 0.71 * (speed-1)
+            let gap = abs(x-mark.x) - gear.pickupRange
+            if gap >= 0 {
+                // In a fast turn, allow the rider to steer into the coins in
+                // midair. Waiting for perfect alignment can miss the whole jump.
+                guard !beforeCurrent, gap <= max(0, ahead/speed-0.10)*(12+1.7*Double(gear.rank(.fin))) else { return nil }
+                if takeoff { return x > mark.x ? .jumpLeft : .jumpRight }
+                return x > mark.x ? .left : .right
+            }
+            if takeoff { return .jump }
+            return .approach(Int(ceil(ahead)))
+        }
+        return nil
+    }
     var jumpWindow: Bool { jumpTarget != nil }
     var shelfAhead: Bool { jumpTarget == .shelf }
     // Give the rider time to line up before the shorter, speed-dependent jump cue.
+    private var shelfLead: Double { 0.71 * (speed - 1.4) }
     var shelfWarning: Int? {
         guard level == .ice, !finished, altitude == 0, vertical == 0, speed > 4.6 else { return nil }
         for mark in marks[passed...] {
             let ahead = mark.z - distance
             if ahead > min(60, 2.1 * speed) { break }
-            if mark.kind == .shelf && ahead > 0.78 * (speed - 1.4) { return Int(ceil(ahead)) }
+            if mark.kind == .shelf && ahead > shelfLead { return Int(ceil(ahead)) }
         }
         return nil
     }
@@ -163,6 +227,7 @@ struct Voyage {
         for mark in marks[passed...] {
             let ahead = mark.z - distance
             if ahead > 0.78*(speed - 1.4) { break }
+            if mark.kind == .shelf && ahead > shelfLead { continue }
             if (mark.kind == .reef || mark.kind == .shelf) && ahead >= 0.2*speed &&
                 abs(x-mark.x) < mark.size+0.36 { return mark.kind }
         }
@@ -177,7 +242,7 @@ struct Voyage {
     }
     mutating func launch(_ power: Double, gear: Journal) {
         self = Voyage(level: level)
-        speed = 16 + min(1, max(0, power))*13 + Double(gear.rig[0])*2
+        speed = 16 + min(1, max(0, power))*13 + Double(gear.rank(.sling))*2
         vertical = 3.1 + power*2.2
         boost = 0.36
     }
@@ -186,6 +251,7 @@ struct Voyage {
     }
     mutating func jump() -> Bool {
         guard !finished, altitude == 0, vertical == 0, speed > 4 else { return false }
+        jumping = true
         vertical = 6.8
         speed -= 0.65
         return true
@@ -200,23 +266,27 @@ struct Voyage {
         boost = max(0, boost-dt)
         splash = max(0, splash-dt)
         glint = max(0, glint-dt)
-        let fin = Double(gear.rig[2])
+        coinFlash = max(0, coinFlash-dt)
+        let fin = Double(gear.rank(.fin))
         let maxRate = 12 + 1.7*fin
         let desired = min(maxRate, max(-maxRate, (target-x)*(6+fin)))
         lateral += (desired-lateral)*(1-exp(-dt*(10+fin)))
         x = min(Self.width, max(-Self.width, x+lateral*dt))
         if altitude > 0 || vertical > 0 {
             vertical -= 12.8*dt
-            altitude += dt*vertical
+            // Scale the jump arc, leaving its duration and the launch unchanged.
+            let lift = jumping ? 1 + 0.10 * Double(gear.rank(.springs)) : 1
+            altitude += dt*vertical*lift
             if altitude <= 0 {
                 altitude = 0
                 vertical = 0
+                jumping = false
                 splash = 0.45
                 cues.append(.settle)
             }
         }
         // Resistive drag, a small cost for pushing water aside, and reduced drag in flight.
-        let drag = (0.66 + speed*speed*0.00135) * (1 - Double(gear.rig[1])*0.075)
+        let drag = (0.66 + speed*speed*0.00135) * (1 - Double(gear.rank(.board))*0.075)
         let loss = altitude > 0 ? drag*0.58 : drag + abs(lateral)*0.028
         speed = max(0, speed - dt*loss)
         distance = min(Self.goal, distance + speed*dt)
@@ -226,7 +296,18 @@ struct Voyage {
             passed += 1
             let error = abs(x-m.x)
             switch m.kind {
-            case .amber where error < 1.65:
+            case .coins where error < gear.pickupRange:
+                // Resolve the whole vertical stack at one crossing. The magnet
+                // widens sideways reach only, so the board still has to jump.
+                let taken = Self.coinHeights.prefix { altitude >= $0 }.count
+                guard taken > 0 else { break }
+                airCoins += taken
+                lastCoins = taken
+                earned += taken * Self.coinValue
+                coinFlash = 1.0
+                glint = 0.28
+                cues.append(.amber)
+            case .amber where error < gear.pickupRange:
                 earned += 1
                 glint = 0.28
                 cues.append(.amber)
@@ -255,7 +336,8 @@ struct Voyage {
                 impact = 0.65
                 chain = 0
                 reefs += 1
-                speed = max(0, speed*0.74-1.6)
+                let reduction = 0.15 * Double(gear.rank(.guardRails))
+                speed = max(0, speed - (speed*0.26 + 1.6)*(1-reduction))
                 cues.append(.rock)
             default: break
             }

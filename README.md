@@ -4,6 +4,29 @@
 
 Ride two 1,500-metre crossings on a prehistoric surfboard. Follow the amber trails and catch currents to reach the far side before you lose speed. Both levels can be finished on the starting board.
 
+## Jump for gold coins
+
+The first stack sits straight ahead at **72 m** on both levels. Take the turquoise boost, then press **Space** or tap when the gold prompt appears. Aim to reach the top of your jump as the stack passes. Each stack has three coins. A low jump earns one or two, a high jump can earn all three, and staying on the surface earns none.
+
+Each coin adds **2 amber** to the balance you collect at the end of the ride. A perfect stack earns **6 amber**. The Lost Coast has 12 stacks (36 coins) and The Ice Passage has 15 (45 coins). A jump over an ice shelf can earn **11 amber** from the shelf and its coins together.
+
+| The first stack | The gear shop |
+| --- | --- |
+| ![Gold jump prompt and three coins above the water](Preview/Coins.jpg) | ![Six upgrades with their current ranks and prices](Preview/Gear.jpg) |
+
+## Upgrade gear
+
+From the harbor or results screen, press **G**. Use the arrows to select gear, **Enter** to buy a rank and **Esc** to return. On touch screens, open **Upgrade gear** from the harbor and tap a price. Each item has four ranks costing **12, 30, 55 and 85 amber**. The original three items keep their ranks when you update.
+
+| Gear | Benefit per rank |
+| --- | --- |
+| Springs | Jump 10% higher with the same time in the air. |
+| Magnet | Reach 0.5 m farther sideways for coins and amber. You still have to jump for coins. |
+| Guard rails | Lose 15% less speed on impact with a reef, floe or shelf. |
+| Sling | Launch 2 m/s faster. |
+| Hull | Reduce water drag by 7.5%. |
+| Fin | Turn more sharply and increase maximum lateral speed by 1.7 m/s. |
+
 ## Level 2 · The Ice Passage
 
 ![The Ice Passage at dawn](Preview/IceHarbor.jpg)
@@ -25,6 +48,7 @@ Using the Mac preview or an external keyboard on iPhone or iPad? Hold **Space** 
 | Choose a level at the harbor | **1** for The Lost Coast or **2** for The Ice Passage |
 | Steer | Hold **←** or **→**, or use **A** and **D**. Release to hold your line. |
 | Jump | **Space**, **↑** or **W** |
+| Gear shop | **G** to open, **arrows** to select, **Enter** to buy one rank |
 | Pause or resume | **Esc** or **P** |
 | Cancel a charge or close a menu | **Esc** |
 | Continue after a ride | **Enter** advances after a Level 1 win, or returns you to the current harbor |
@@ -35,7 +59,7 @@ With touch or a mouse, hold the launch button until the bar turns turquoise, the
 
 Follow the amber trails through **Fern Strait**, **Thunder Arch** at 500 m and **Ember Reach** at 1,000 m. This is one continuous crossing. The counter at bottom left shows the distance to the next region or the 1,500 m finish. If you stay on a collision course, the reef prompt marks a good time to jump. Steering around the rocks keeps the board low for the next current.
 
-Amber rewards let you strengthen the sling, reduce drag on the hull or fit a faster-turning fin. Pause to bank a partial ride. Each level has its own distance record. Your amber and upgrades carry over between levels. The game remembers your last harbor and preferences on this device. Interrupted runs pause while the app remains in memory.
+Pause and choose **End & collect** to bank a partial ride. Each level has its own distance record. Your amber and upgrades carry over between levels. The game remembers your last harbor and preferences on this device. Interrupted runs pause while the app remains in memory.
 
 ![Following an amber trail](Preview/Run.jpg)
 
@@ -53,9 +77,9 @@ The [iOS workflow](.github/workflows/ios.yml) is set up for public main-branch p
 
 On a Mac with current Swift command-line tools, run these scripts from the repository root.
 
-- `bash Tests/check.sh` exercises keyboard and touch controls, both courses, shelf timing and rewards, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
+- `bash Tests/check.sh` exercises keyboard and touch controls, both courses, coin stacks at starting and maximum gear ranks, shelf timing and rewards, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
 - `bash Tests/motion.sh` checks the Metal renderer on a Mac with a GPU. It holds time still, changes distance and measures the direction of water and shoreline movement in all six regions.
-- `bash Tests/capture.sh` renders 24 fixed screen states in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
+- `bash Tests/capture.sh` renders 31 screen states in `.build/frames`. The illustrations here are compressed examples of those macOS renders.
 - `bash Tests/preview.sh` builds **Tidefall Preview.app** for the current Mac. Move any previous preview aside before rebuilding.
 
 The Mac preview uses the same SwiftUI game and Metal ocean as iOS. It compiles the bundled shader while the harbor is showing. Haptics are available on supported iOS hardware. The simulator and real hardware are still needed to qualify touch response, frame pacing, speaker mix and interruptions. The generated `.build` directory and local preview app are disposable after testing.

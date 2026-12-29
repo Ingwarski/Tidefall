@@ -50,6 +50,8 @@ extension Checks {
         precondition(game.screen == .riding && game.ride.speed >= 29)
         frames(60)
         precondition(game.ride.altitude == 0 && game.ride.distance > 0)
+        press(.g)
+        precondition(game.screen == .riding)
 
         down(.left)
         down(.d)
@@ -103,6 +105,10 @@ extension Checks {
         for _ in 0..<160 where game.screen == .riding { frames(60) }
         precondition(game.screen == .logbook && game.book.bank > 0)
         let balance = game.book.bank
+        press(.g)
+        precondition(game.screen == .outfitter)
+        press(.escape)
+        precondition(game.screen == .logbook && game.book.bank == balance)
         press(.enter)
         precondition(game.screen == .harbor && game.ride.distance == 0)
         down(.space)
@@ -123,6 +129,51 @@ extension Checks {
         #if os(macOS)
         nativeKeys(defaults)
         #endif
+        shopKeys(defaults)
+    }
+
+    @MainActor static func shopKeys(_ defaults: UserDefaults) {
+        let game = Session(store: defaults, audible: false)
+        game.book = Journal()
+        func press(_ key: SurfKey) {
+            precondition(game.key(key, down: true))
+            precondition(game.key(key, down: false))
+        }
+        press(.g)
+        precondition(game.screen == .outfitter && game.selectedGear == .sling)
+        press(.enter)
+        precondition(game.book == Journal(), "Insufficient amber must not change gear or balance")
+        press(.up)
+        press(.left)
+        precondition(game.selectedGear == .sling)
+        press(.right)
+        precondition(game.selectedGear == .springs)
+        press(.down)
+        precondition(game.selectedGear == .magnet)
+        press(.down)
+        press(.down)
+        precondition(game.selectedGear == .guardRails)
+        press(.left)
+        precondition(game.selectedGear == .fin)
+        press(.up)
+        precondition(game.selectedGear == .board)
+
+        game.book.bank = 1000
+        let firstPrice = game.book.cost(.board)!
+        game.key(.enter, down: true)
+        let once = game.book
+        precondition(once.bank == 1000 - firstPrice && once.rig[Gear.board.rawValue] == 1)
+        game.key(.enter, down: true)
+        precondition(game.book == once, "Held Enter must only buy one rank")
+        game.key(.enter, down: false)
+        press(.enter)
+        precondition(game.book.bank == once.bank - once.cost(.board)!)
+        game.buy(.magnet)
+        precondition(game.selectedGear == .magnet && game.book == Journal.load(defaults))
+        game.key(.left, down: true)
+        press(.escape)
+        precondition(game.screen == .harbor && !game.isHeld(.left))
+        print("PASS gear navigation, purchase cost, key repeats, insufficient amber and return")
     }
 
     #if os(macOS)
@@ -145,6 +196,7 @@ extension Checks {
         for (mac, hardware, mapped) in [
             (kVK_LeftArrow, GCKeyCode.leftArrow, SurfKey.left), (kVK_RightArrow, .rightArrow, .right),
             (kVK_ANSI_1, .one, .one), (kVK_ANSI_2, .two, .two),
+            (kVK_DownArrow, .downArrow, .down), (kVK_ANSI_G, .keyG, .g),
             (kVK_ANSI_A, .keyA, .a), (kVK_ANSI_D, .keyD, .d), (kVK_ANSI_W, .keyW, .w),
             (kVK_UpArrow, .upArrow, .up), (kVK_Space, .spacebar, .space), (kVK_Escape, .escape, .escape),
             (kVK_ANSI_P, .keyP, .p), (kVK_Return, .returnOrEnter, .enter), (kVK_ANSI_KeypadEnter, .keypadEnter, .enter)
@@ -177,6 +229,21 @@ extension Checks {
             frames(6)
         }
         precondition(game.screen == .logbook && game.ride.arrived && game.ride.reefs == 0)
+        send(kVK_ANSI_G, true)
+        send(kVK_ANSI_G, false)
+        send(kVK_RightArrow, true)
+        send(kVK_RightArrow, false)
+        send(kVK_DownArrow, true)
+        send(kVK_DownArrow, false)
+        precondition(game.screen == .outfitter && game.selectedGear == .magnet)
+        let before = game.book
+        send(kVK_Return, true)
+        send(kVK_Return, true, repeated: true)
+        send(kVK_Return, false)
+        precondition(game.book.bank == before.bank - before.cost(.magnet)!)
+        send(kVK_Escape, true)
+        send(kVK_Escape, false)
+        precondition(game.canAdvance)
         send(kVK_Return, true)
         send(kVK_Return, false)
         precondition(game.screen == .harbor)

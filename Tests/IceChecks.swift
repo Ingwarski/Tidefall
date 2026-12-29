@@ -22,7 +22,7 @@ extension Checks {
                 }
                 precondition(ride.impact > 0 && ride.speed < jumped.speed && ride.shelvesCleared == 0)
                 precondition(jumped.impact == 0 && jumped.clearedShelf && jumped.shelvesCleared == 1)
-                precondition(jumped.earned == ride.earned + Voyage.shelfBonus)
+                precondition(jumped.earned == ride.earned + Voyage.shelfBonus + jumped.coinAmber)
             }
         }
         print("PASS shelf warnings, jump timing, hit penalty and bonus across the full channel")

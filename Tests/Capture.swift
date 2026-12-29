@@ -89,6 +89,16 @@ enum Capture {
         position(245,-4)
         precondition(s.ride.shelfAhead)
         frame("Shelf")
+        let before = s.ride
+        s.ride.speed = 38
+        position(294,0)
+        s.ride.clearance = 0.15
+        s.ride.clearedShelf = true
+        s.ride.lastCoins = 3
+        s.ride.coinFlash = 0.10
+        precondition(s.ride.coinCue(gear:s.book) == .jump)
+        frame("AfterShelf")
+        s.ride = before
         position(627,2)
         frame("Vault")
         position(1183,4)
@@ -101,5 +111,37 @@ enum Capture {
         frame("IceResult",568,320)
         s.harbor()
         frame("IceRecord",568,320)
+
+        // Play a real launch through the first stack, then spend its reward.
+        s.select(.coast)
+        var now = 500.0
+        s.advance(to:now)
+        s.accessibleLaunch()
+        func run(to z: Double) {
+            while s.ride.distance < z && s.screen == .riding {
+                now += 1/60
+                s.advance(to:now)
+            }
+            precondition(s.screen == .riding)
+        }
+        run(to:56)
+        precondition(s.ride.coinCue(gear:s.book) == .jump)
+        frame("Coins")
+        s.leap()
+        run(to:66)
+        frame("Leap")
+        run(to:78)
+        precondition(s.ride.airCoins == 3)
+        frame("Collected")
+        s.pause()
+        s.bankRun()
+        frame("CoinResult",568,320)
+        s.show(.outfitter)
+        s.buy(.springs)
+        s.buy(.springs)
+        s.buy(.magnet)
+        s.buy(.guardRails)
+        frame("Gear")
+        frame("GearTablet",1024,768,1)
     }
 }
