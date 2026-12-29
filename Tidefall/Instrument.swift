@@ -152,6 +152,8 @@ final class Instrument {
         case .breach: hit(.bellow, 0.96)
         case .perfect: hit(.spray, 0.92)
         case .shortcut: hit(.spray, 0.94); hit(.click, 0.84)
+        case .fracture: hit(.fissure, 0.93)
+        case .plunge: hit(.knock, 0.87); hit(.spray, 0.96)
         case .rock: hit(.crack, 0.95)
         case .amber:
             let key = [8, 9, 11, 12, 14, 11][pickup%6]
@@ -201,7 +203,7 @@ enum Resonance {
     static let rate = 24_000.0
     static let frequencies = [73.42, 87.31, 98.00, 110.0, 130.81, 146.83, 174.61,
                               196.0, 220.0, 261.63, 293.66, 349.23, 392.0, 440.0, 523.25]
-    enum Sound: Int, CaseIterable { case wind, tension, spring, lift, knock, crack, click, bellow, spray }
+    enum Sound: Int, CaseIterable { case wind, tension, spring, lift, knock, crack, click, bellow, spray, fissure }
 
     private static func render(_ duration: Double, _ sample: (Double) -> Double) -> AVAudioPCMBuffer {
         let count = Int(rate*duration)
@@ -235,7 +237,7 @@ enum Resonance {
     static func effect(_ sound: Sound) -> AVAudioPCMBuffer {
         var seed: UInt32 = 73339
         var slow = 0.0, fast = 0.0
-        let seconds = [3.0, 1.0, 0.64, 0.58, 0.48, 0.64, 0.12, 1.92, 0.84][sound.rawValue]
+        let seconds = [3.0, 1.0, 0.64, 0.58, 0.48, 0.64, 0.12, 1.92, 0.84, 1.14][sound.rawValue]
         return render(seconds) { t in
             seed = 1664525 &* seed &+ 1013904223
             let random = Double(seed)/2147483648 - 1
@@ -245,6 +247,12 @@ enum Resonance {
             let p = 2*Double.pi*t
             let r = t/seconds
             switch sound {
+            case .fissure:
+                // Three splintering transients, then the deep roll of a slab breaking free.
+                let snap = exp(-36*t) + 0.83*exp(-44*abs(t-0.122)) + 0.71*exp(-38*abs(t-0.29))
+                let creak = sin(p*(1180-410*r) + sin(p*13)) + 0.42*sin(p*1994)
+                let rumble = 0.21*sin(p*(84-29*r)+2*slow) + 0.76*slow
+                return snap*(0.42*fast+0.15*creak) + rumble*sin(Double.pi*sqrt(r))
             case .bellow:
                 // A breath of spray over a rough descending throat resonance.
                 let phase = p*(92 - 18*r) + 0.9*sin(p*4.3) + slow*0.8

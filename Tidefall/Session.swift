@@ -76,6 +76,12 @@ final class Session: ObservableObject {
         }
         let dt = min(0.1, max(0, now-previous))
         if screen == .harbor || screen == .drawing || screen == .riding { clock += dt }
+        // The run has already ended and banked. Never advance its physics,
+        // ghost or rewards during the short visual aftermath.
+        if screen == .logbook && ride.animatingCrash {
+            clock += dt
+            ride.advanceCrash(dt)
+        }
         if screen == .drawing { tension = Voyage.tension(clock-start) }
         if screen == .riding {
             accumulator += dt

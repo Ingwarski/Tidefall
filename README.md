@@ -63,11 +63,23 @@ Every course has a green, blue and ember-lit passage. Each crystal pays **60 amb
 
 ## Avoid collisions
 
-**Hitting a reef, ice floe, full-width barrier or sea creature ends your ride immediately.** The result screen tells you what you hit, banks the amber you earned and saves your best distance. Press **Enter** to return to that harbor for another try.
+Lean into a turn with **← / →**, **A / D** or a drag. Hold a turn to dig in the rail and throw a fan of spray. Release the key to hold your line. The rider extends at takeoff, tucks at the apex and bends her knees to absorb the landing.
+
+**A collision with a reef, ice floe, full-width barrier, animal or falling ice ends your ride immediately.** Your amber and best distance are saved at impact. Tap to skip the wipeout and see the results. With Reduce Motion enabled, the results appear right away. Press **Enter** to return to the harbor for another try.
+
+| Carving at night | Airborne over Fern Strait |
+| --- | --- |
+| ![Weight over the left rail](Preview/CarveLeft.jpg) | ![Knees tucked at the apex](Preview/Apex.jpg) |
 
 Steer around reefs or jump clear. When a creature surfaces, follow the warning arrow toward the blue wake. If a reef blocks the way, jump and steer in the direction of the arrow. Aim for the middle of the foam. The animals swim alongside you and skim the edge of the wake. On the last course, moving just 1.18 m from the center toward the animal puts your rail at its tail.
 
 Amber chevrons mark a full-width barrier. Jump on the cue to clear it. Upgraded Guard rails give you an earlier countdown. You still need to jump.
+
+**Falling ice on levels 2 and 9.** Listen for ice cracking and watch for the orange ring. You have 56 m of warning before each impact at **1,188 m** and **1,248 m**. Follow the icefall arrow to the open current. These blocks are taller than your highest jump. You can steer in midair as you clear the shelf between the two impacts.
+
+| Passing falling ice | Losing the board |
+| --- | --- |
+| ![Clear of the second icefall in Frostfall](Preview/IcePass.jpg) | ![The board and rider separate in a wipeout](Preview/Crash15.jpg) |
 
 At top speed, use one jump per turn. The rocks flank the coin arc, and a full-width barrier has a clear approach and landing. When an animal crosses ahead of a barrier, steer into the blue wake and save your jump for the gold prompt.
 
@@ -215,6 +227,7 @@ The [iOS workflow](.github/workflows/ios.yml) is set up for public main-branch p
 On a Mac with current Swift command-line tools, run these scripts from the repository root.
 
 - `bash Tests/check.sh` exercises keyboard and touch controls, all ten courses, full shortcut and wake runs, precision landing windows, sequential coin pickups at starting and maximum gear ranks, fatal reef, barrier and animal contacts, safe wake edges, shelf timing and rewards, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
+- `Tests/IcefallChecks.swift` checks both edges of all four falling blocks, jumps with maximum springs, dodges with a 300 ms reaction time, sound triggers, saving once at impact and replay after the wipeout.
 - `Tests/SpeedRideChecks.swift` checks late takeoffs at 38 m/s with a landing boost, then rides each course on the main and gold routes with fully upgraded gear and a 300 ms delay before jumping.
 - `Tests/PassageChecks.swift` rides all ten levels on starter and max gear, follows all three cave cues with a 300 ms reaction delay, lands three tricks, retrieves each crystal and checks the ghost at the finish. Separate runs check missed entrances.
 - `bash Tests/motion.sh` checks the Metal renderer on a Mac with a GPU. It holds time still, changes distance and measures the direction of water and shoreline movement in all 30 regions.

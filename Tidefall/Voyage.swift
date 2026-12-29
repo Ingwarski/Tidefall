@@ -1,8 +1,8 @@
 import Foundation
 
 enum Screen { case harbor, drawing, riding, paused, outfitter, club, logbook, guide, settings }
-enum Crash { case reef, animal, barrier, caught }
-enum Signal: Equatable { case spring, leap, settle, amber, current, rock, landfall, purchase, perfect, shortcut, breach }
+enum Crash { case reef, animal, barrier, caught, icefall }
+enum Signal: Equatable { case spring, leap, settle, amber, current, rock, landfall, purchase, perfect, shortcut, breach, fracture, plunge }
 enum Gear: Int, CaseIterable {
     // The first six positions must keep their original save indices.
     case sling, board, fin, springs, magnet, guardRails
@@ -268,6 +268,18 @@ struct Voyage {
     var clearedShelf = false
     var finished = false
     private(set) var crash: Crash?
+    // Balance follows the rider's weight shift. It can settle after a key
+    // release without adding any drift to the board itself.
+    private(set) var carve = 0.0
+    private(set) var impactSpeed = 0.0
+    static let crashDuration = 1.08
+    private(set) var crashTime = 0.0
+    var animatingCrash: Bool { crash != nil && crashTime < Self.crashDuration }
+    mutating func advanceCrash(_ dt: Double) {
+        guard animatingCrash else { return }
+        crashTime = min(Self.crashDuration,crashTime+dt)
+        impact = max(0,0.65-crashTime)
+    }
     var zone: Int { min(2, Int(distance/500)) }
     var shore: String { level.shores[zone] }
     var nextShore: String { zone + 1 < level.shores.count ? level.shores[zone+1] : "Finish" }
@@ -368,6 +380,7 @@ struct Voyage {
     // Stop the fixed-step loop at the contact plane. Session banks this ride
     // through its existing single-use ticket, just as for running out of speed.
     private mutating func wipeout(_ cause: Crash, at z: Double) -> [Signal] {
+        impactSpeed = forwardSpeed
         crash = cause
         distance = z
         impact = 0.65
@@ -397,9 +410,12 @@ struct Voyage {
         var landedJump = false
         let fin = Double(gear.rank(.fin))
         let maxRate = 12 + 1.7*fin
+        let line = x
         let desired = min(maxRate, max(-maxRate, (target-x)*(6+fin)))
         lateral += (desired-lateral)*(1-exp(-dt*(10+fin)))
         x = min(Self.width, max(-Self.width, x+lateral*dt))
+        let load = (0.58*desired + 0.42*lateral)/maxRate
+        carve += (load-carve)*(1-exp(-dt*19))
         if altitude > 0 || vertical > 0 {
             vertical -= 12.8*dt
             // Scale the jump arc, leaving its duration and the launch unchanged.
@@ -424,6 +440,10 @@ struct Voyage {
             onShortcut = false
         }
         distance = min(Self.goal, distance + forwardSpeed*dt)
+        if let contact = iceContact(from:previous,line:line,cues:&cues) {
+            x = contact.x
+            return wipeout(.icefall,at:contact.z)
+        }
         // The animal crosses two metres beyond the first pad. Check its
         // actual silhouette before crediting another step of wake riding.
         if let animal = activeWake, previous < animal.crossing, distance >= animal.crossing {

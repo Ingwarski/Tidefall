@@ -240,6 +240,7 @@ struct Checks {
         speedRides(isolated)
         isolated.removePersistentDomain(forName:suite)
         crashes(isolated)
+        icefallChecks(isolated)
         isolated.removePersistentDomain(forName:suite)
         perilChecks()
         ghostChecks(isolated)

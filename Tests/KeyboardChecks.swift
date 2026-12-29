@@ -226,7 +226,10 @@ extension Checks {
             precondition(pair.allSatisfy { $0.ride.altitude == 0 })
             left.key(.left, down: true)
             right.key(.d, down: true)
-            frames(12)
+            frames(3)
+            precondition(left.ride.carve < -0.15 && right.ride.carve > 0.15)
+            frames(9)
+            precondition(left.ride.carve < -0.76 && abs(left.ride.carve + right.ride.carve) < 0.0001)
             let stopped = right.ride.x
             precondition(stopped > 0.1 && abs(left.ride.x + stopped) < 0.0001, "Steering must be symmetric")
             left.key(.left, down: false)
@@ -240,8 +243,9 @@ extension Checks {
                 precondition(left.ride.x == -stopped && right.ride.x == stopped,
                              "Release and focus loss must both stop steering on \(level)")
             }
+            precondition(pair.allSatisfy { abs($0.ride.carve) < 0.001 })
         }
-        print("PASS straight launch, jump, mirrored steering, release and focus loss on all levels")
+        print("PASS straight launch, jump, mirrored carve response, release and focus loss on all levels")
     }
 
     @MainActor static func shopKeys(_ defaults: UserDefaults) {

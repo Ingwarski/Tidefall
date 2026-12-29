@@ -141,6 +141,7 @@ struct TidefallView: View {
     @ObservedObject var game: Session
     var live = false
     @Environment(\.accessibilityReduceMotion) var reduced
+    private var wipeout: Bool { game.screen == .logbook && !reduced && game.ride.animatingCrash }
     var body: some View {
         ZStack {
             Color.ink.ignoresSafeArea()
@@ -154,7 +155,7 @@ struct TidefallView: View {
                                       .init(color:.black.opacity(0.29),location:0.29),
                                       .init(color:.clear,location:0.54)],startPoint:portrait ? .top : .leading,endPoint:portrait ? .bottom : .trailing)
                 }.ignoresSafeArea().allowsHitTesting(false)
-            } else if game.screen != .riding {
+            } else if game.screen != .riding && !wipeout {
                 Color.ink.opacity(0.68).ignoresSafeArea()
             }
             GeometryReader { frame in
@@ -164,6 +165,10 @@ struct TidefallView: View {
                 case .riding: gauges(size)
                 case .outfitter: outfitter(size)
                 case .club: ClubView(game:game,size:size)
+                case .logbook where wipeout:
+                    Button { game.ride.advanceCrash(Voyage.crashDuration) } label: {
+                        Color.clear.contentShape(Rectangle())
+                    }.accessibilityLabel("Show results")
                 default: panel(size)
                 }
             }
@@ -379,7 +384,7 @@ struct TidefallView: View {
         }.frame(width:size.width,height:size.height)
     }
 
-    private func rideHint(_ ride: Voyage, _ cue: Voyage.CoinCue?) -> (text: String, tint: Color)? {
+    private func rideHint(_ ride: Voyage, _ coins: Voyage.CoinCue?) -> (text: String, tint: Color)? {
         let ice = ride.level.isPolar
         let jump = game.hasKeyboard ? "Press Space" : "Tap to jump"
         if let wave = ride.animalWarning {
@@ -396,6 +401,9 @@ struct TidefallView: View {
             let hazard = ride.shelfAhead ? ride.level.barrierName : (ice ? "Ice floe" : "Reef")
             return ("\(hazard)  ·  \(jump)", .gold)
         }
+        // Leave steering to the ice warning. The next coin can sit on
+        // the opposite side, especially after a gold shortcut in Frostfall.
+        let cue = ride.iceWarning == nil || coins == .jump ? coins : nil
         // In a fast sequence, never leave the previous reward or impact
         // covering the moment when the player should jump for the next trail.
         if cue?.takeoff != true {
@@ -456,6 +464,7 @@ struct TidefallView: View {
                 case .reef: heading(level.isPolar ? "Ice floe collision" : "Reef collision")
                 case .animal: heading((game.ride.activeWake?.name ?? "Animal") + " collision")
                 case .caught: heading(game.ride.event.crashText)
+                case .icefall: heading("Struck by falling ice")
                 case .barrier: heading("\(level.barrierName) collision")
                 case nil: heading(game.ride.arrived ? success : (game.newRecord ? "Personal best" : "Ride complete"))
                 }
@@ -537,7 +546,7 @@ struct TidefallView: View {
                             tip("arrow.up", game.hasKeyboard ? "Jump reefs with Space, ↑ or W. Reach 1,500 m." : "Tap or swipe up to clear reefs. Reach 1,500 m.")
                         }
                         tip("circle.inset.filled","Jump for \(Voyage.coinValue) amber per coin. Land on turquoise for speed.")
-                        tip("exclamationmark.triangle","A hit on a rock, barrier or animal ends your ride.")
+                        tip("exclamationmark.triangle","Rocks, barriers, animals and falling ice end your ride.")
                         tip("arrow.triangle.branch","Jump between the gold buoys for \(game.book.shortcutReward) amber.")
                         tip("water.waves","Stay in the blue wake for \(game.book.wakeReward) amber every \(Voyage.wakeInterval) m.")
                     } else {

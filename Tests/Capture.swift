@@ -157,6 +157,8 @@ enum Capture {
         frame("CoinsTablet",1024,768,1)
         frame("CoinsMini",568,320)
         s.leap()
+        run(to:58)
+        frame("Extension")
         run(to:66)
         precondition(s.ride.airCoins == 1)
         frame("Leap")
@@ -167,6 +169,8 @@ enum Capture {
         precondition(s.ride.airCoins == 5)
         frame("Collected")
         let coast = s.ride
+        run(to:89)
+        frame("Touchdown")
         run(to:94)
         s.ride.coinFlash = 0
         position(114,-3.8)
@@ -262,6 +266,17 @@ enum Capture {
         s.ride.ghost = nil
         s.ride.split = nil
         let plain = s.ride
+        for dir in [-1.0,1.0] {
+            s.ride = plain
+            position(26,0)
+            s.steer(dir*6)
+            for step in 1...32 {
+                _ = s.ride.step(1.0/120,gear:s.book)
+                if step == 6 { frame(dir < 0 ? "EdgeLeft" : "EdgeRight") }
+            }
+            precondition(s.ride.carve*dir > 0.76)
+            frame(dir < 0 ? "CarveLeft" : "CarveRight")
+        }
         for move in Trick.allCases {
             s.ride = plain
             precondition(s.ride.jump())
@@ -299,6 +314,28 @@ enum Capture {
             _ = s.ride.peril.update(level:level,distance:z,speed:15,dt:2)
             frame(s.ride.event.name)
         }
+        for (name,z,x) in [("IcePriority",1134.0,-1.5),("Fracture",1141.0,0.0),("IceDrop",1165,0),("FrostShift",1206,-2),
+                           ("IceLanding",1243,2),("IcePass",1248,2)] {
+            s.ride = plain
+            s.ride.night = false
+            s.ride.level = .frost
+            position(z,x)
+            if name == "IcePriority" {
+                s.ride.speed = 38
+                precondition(s.ride.coinCue(gear:s.book) == .jumpRight && s.ride.iceWarning!.channel < x)
+            }
+            _ = s.ride.peril.update(level:.frost,distance:z,speed:37,dt:1.0/60)
+            frame(name)
+            if name == "FrostShift" {
+                frame("IceSmall",568,320)
+                frame("IcePortrait",768,1024,1)
+            }
+        }
+        s.ride.level = .ice
+        position(1247.9,0.4)
+        s.ride.altitude = 2.51
+        frame("IceHigh",768,1024,1)
+        frame("IceHighWide")
         s.ride = plain
         position(Voyage.goal,0)
         s.ride.shelvesCleared = s.ride.level.barrierCount
@@ -332,6 +369,12 @@ enum Capture {
                 s.advance(to:now)
             }
             precondition(s.screen == .logbook && s.ride.crash == cause)
+            for i in 0...66 {
+                if cause == .reef && [3,15,31,52].contains(i) { frame("Crash\(i)") }
+                now += 1/60
+                s.advance(to:now)
+            }
+            precondition(!s.ride.animatingCrash)
             frame(cause == .reef ? "ReefCrash" : cause == .animal ? "AnimalCrash" : "BarrierCrash",568,320)
             s.continueRide()
         }

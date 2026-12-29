@@ -59,7 +59,7 @@ extension TidefallView {
         }
         if v.event != .none || v.caveVisible || v.underground {
             challengeHint(v,short:size.width < 690)
-                .frame(maxWidth:min(340,size.width-262))
+                .frame(maxWidth:max(180,min(340,size.width-262)))
                 .position(x:size.width/2,y:inset+65).allowsHitTesting(false)
         }
     }
@@ -73,7 +73,15 @@ extension TidefallView {
         let tint: Color = v.caveJump ? .gold : (v.peril.danger > 0.64 ? .orange : .aqua)
         return VStack(spacing:4) {
             if v.event != .none {
-                Text(v.event.name + "  ·  " + (short ? "Catch currents" : v.event.hint))
+                if let block = v.iceWarning {
+                    let atRisk = block.hits(v.x)
+                    let turn = block.channel < v.x ? "← Left" : "Right →"
+                    let hint = atRisk ? turn : "Clear"
+                    Label("Icefall  ·  \(Int(ceil(block.z-v.distance))) m  ·  " + hint,systemImage:"snowflake")
+                        .foregroundStyle(atRisk ? Color.orange : Color.aqua)
+                } else {
+                    Text(v.event.name + "  ·  " + (short ? "Catch currents" : v.event.hint))
+                }
                 GeometryReader { g in
                     ZStack(alignment:.leading) {
                         Capsule().fill(.white.opacity(0.21))

@@ -179,3 +179,85 @@ extension Camera {
         }
     }
 }
+
+extension Camera {
+    // The shadow, falling body and resting face all use the collision plane.
+    // Depth drives the drop so pauses and speed changes cannot desync it.
+    func icefall(_ c: CGContext, _ block: Icefall) {
+        let z = block.z-run.distance
+        let point = project(block.x,z)
+        let unit = zoom/(9.6+z)
+        let radius = block.iceRadius
+        let side = block.channel < block.x ? 1.0 : -1.0
+        let span = Icefall.warning-Icefall.splash
+        let fall = min(1,(Icefall.warning-z)/span)
+        let spray = max(0,(Icefall.splash-z)/11 + run.crashTime*2)
+        let fade = min(1,(z+5)/3,(Icefall.warning-z)/3)
+        c.saveGState()
+        defer { c.restoreGState() }
+        c.translateBy(x:point.x,y:point.y)
+        c.scaleBy(x:unit,y:hazardVerticalScale(depth:z))
+        c.setAlpha(fade)
+        c.color(0.01,0.07,0.12,0.64)
+        c.oval(0,0,radius*1.24,0.54)
+        if z > 0 {
+            // Front edge and two stakes stay legible against bright foam.
+            let pulse = quiet ? 1 : 0.87+0.13*cos(12*time)
+            c.color(1,0.18,0.035,0.54*pulse)
+            c.oval(0,0,block.radius,0.52)
+            c.setStrokeColor(red:1,green:0.44,blue:0.12,alpha:pulse)
+            c.setLineWidth(0.12)
+            c.strokeEllipse(in:CGRect(x:-block.radius,y:-0.55,width:2*block.radius,height:1.1))
+            for dir in [-1.0,1] {
+                let x = dir*block.radius
+                c.color(1,0.44,0.05,1)
+                c.polygon([CGPoint(x:x,y:0),CGPoint(x:x-0.22,y:-0.87),CGPoint(x:x+0.22,y:-0.87)])
+                c.color(1,1,0.83,1)
+                c.oval(x,-0.87,0.22,0.09)
+            }
+        }
+
+        // Break away from the cliff, rotate on the way down, then settle
+        // below the surface. Clip the submerged portion at the waterline.
+        let lift = (1-fall)*(8.4+5*fall)
+        let drift = side*26*(1-fall)
+        let sink = spray > 0 ? Icefall.draft*(1-exp(-spray*10)*cos(spray*12)) : 0
+        c.saveGState()
+        c.clip(to:CGRect(x:-30,y:-30,width:60,height:30))
+        c.translateBy(x:drift,y:-lift-radius+sink)
+        c.scaleBy(x:side,y:1)
+        c.rotate(by:quiet ? 0 : -1.6*(1-fall))
+        c.place(art.calving,-radius,-radius,2*radius,2*radius)
+        if !quiet && fall < 1 {
+            for i in 0..<19 {
+                let n = Double(i)
+                let r = 0.035+0.09*(1+cos(n*5))
+                let angle = n*8.3+fall
+                let d = radius+0.2+fall*(1.4+cos(n*7))
+                let px = d*cos(angle), py = d*sin(angle)
+                c.color(0.74,0.93,1,0.94)
+                c.polygon([CGPoint(x:px-r,y:py+r),CGPoint(x:px+r,y:py),CGPoint(x:px,y:py-r)])
+            }
+        }
+        c.restoreGState()
+
+        guard spray > 0 else { return }
+        c.setStrokeColor(red:0.8,green:0.98,blue:1,alpha:0.84)
+        c.setLineWidth(0.1)
+        let spread = radius+min(1,spray)*1.9
+        c.strokeEllipse(in:CGRect(x:-spread,y:-0.34,width:2*spread,height:0.68))
+        guard !quiet else { return }
+        for i in 0..<170 {
+            let n = Double(i), age = spray*(0.9+0.45*cos(n))
+            guard age < 1 else { continue }
+            let reach = radius*(0.8+0.22*sin(n*9))+age*(2.1+sin(4*n))
+            let px = (i.isMultiple(of:2) ? reach : -reach)
+            let py = 0.16*sin(7*n)-4*age*(1-age)*(1.08+cos(1.9*n))
+            let r = (0.09+0.07*cos(n*7))*(1-age)
+            c.color(0.79,0.94,1,0.66*(1-age))
+            c.oval(px,py,r*1.5,r*1.9)
+            c.color(1,1,1,0.91*(1-age))
+            c.oval(px,py-r,r*0.54,r)
+        }
+    }
+}

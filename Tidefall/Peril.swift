@@ -82,3 +82,54 @@ struct PerilRun {
         return danger >= 1
     }
 }
+
+// The lip of a fallen block is a crossing plane, just like a reef. Its
+// vertical face extends above the highest jump, including fully ranked springs.
+struct Icefall {
+    static let warning = 56.0
+    static let splash = 6.0
+    static let draft = 0.53
+    var iceRadius: Double { radius-0.36 }
+    let x, z, radius: Double  // Effective radius includes the board's 0.36 m.
+    let channel: Double
+
+    func hits(_ line: Double) -> Bool { abs(line-x) < radius }
+
+    private static let passage = [
+        Icefall(x:-0.4,z:1188,radius:2.7,channel:4),
+        Icefall(x:0.4,z:1248,radius:2.4,channel:4)
+    ]
+    private static let frost = [
+        Icefall(x:0.3,z:1188,radius:2.8,channel:-4),
+        Icefall(x:-1.8,z:1248,radius:2.5,channel:2)
+    ]
+    static func route(_ level: Level) -> [Icefall] {
+        switch level {
+        case .ice: return passage
+        case .frost: return frost
+        default: return []
+        }
+    }
+}
+
+extension Voyage {
+    var icefalls: [Icefall] { Icefall.route(level) }
+
+    var iceWarning: Icefall? {
+        guard !finished else { return nil }
+        return icefalls.first { $0.z > distance && $0.z-distance <= Icefall.warning }
+    }
+
+    // Track the actual crossing inside this 120 Hz step. A fast carve near
+    // the lip must not be judged from a position already beyond the block.
+    func iceContact(from z: Double, line: Double, cues: inout [Signal]) -> (x:Double,z:Double)? {
+        for block in icefalls {
+            if z < block.z-Icefall.warning && distance >= block.z-Icefall.warning { cues.append(.fracture) }
+            if z < block.z-Icefall.splash && distance >= block.z-Icefall.splash { cues.append(.plunge) }
+            guard z < block.z && distance >= block.z else { continue }
+            let contact = line + (x-line)*(block.z-z)/(distance-z)
+            if block.hits(contact) { return (contact,block.z) }
+        }
+        return nil
+    }
+}

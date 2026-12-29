@@ -147,3 +147,23 @@ ROW FOUR: a wall of breaking ocean wave with frothy white spray cresting, transl
 ROW FIVE: a long jagged low ridge of amethyst crystals and pale glowing quartz on dark rocks.
 ROW SIX: a low ridge of volcanic rock, bright glowing cracks and narrow streams of fiery molten lava.
 Exactly 6 isolated assets, equal width, completely transparent space between them.
+
+## [Carves, jumps and wipeouts](Tidefall/Resources/Art/carves.png)
+
+Generated with built-in ImageGen, using [the original rider](Tidefall/Resources/Art/rider.png) as the reference.
+
+Create a precise square 3 by 3 game sprite atlas. Use the supplied original Tidefall character as the exact reference. Nine separate photorealistic cutouts on TRUE TRANSPARENT BACKGROUND. Exactly one separate whole subject centered in each of nine equal square cells, generous blank gutters, no grid lines, labels, text, background, shadows, scenery, ground, water, spray or effects at all. All figures shown completely, no clipping, no overlap. Consistent scale. High-end live-action adventure film realism, warm rim light, rich micro detail.
+The SAME athletic adult woman, seen from BEHIND looking away, dark hair tied high in wild bun, teal half-sleeve shirt, leather satchel belt, dark rolled trousers, barefoot, vermilion scarf streaming left, same thick ornate wooden short surfboard with turquoise stripe. Match the reference camera view slightly above board and behind her. Tail of board nearest camera at bottom of each cell. Use dynamic realistic human anatomy, each frame has two arms and two legs, keep back to viewer. Different action in each cell:
+TOP LEFT: initiating turn toward viewer's RIGHT, body tilting to screen right, legs bent, left arm lifted on screen left, right arm reaching lower on screen right. Board turning slightly right.
+TOP MIDDLE: extreme right carve, leaning FAR TO SCREEN RIGHT, very low deep bent knees, right fingertips skimming by right rail, left arm counterbalancing high behind. Board banked to right. Very dynamic diagonal silhouette.
+TOP RIGHT: centered compressed squat landing on board, deep knee compression, centered torso very low, arms braced wide. Board straight.
+MIDDLE LEFT: straight takeoff, standing taller, knees extending, hands rising sideways. Board's nose rising.
+MIDDLE CENTER: at jump apex with feet STILL ON BOARD, knees tucked to chest, arms stretched out, twisted to the side, board kicked up diagonally, spectacular airy action.
+MIDDLE RIGHT: losing balance on board, upright reeling, both arms flailing HIGH overhead, one leg slipping, board beginning to tip.
+BOTTOM LEFT: wiped out flying off the board, arms splayed ahead, sailing away from camera through the air, knees bent and feet trailing behind, NO BOARD.
+BOTTOM CENTER: same adult tumbling on her side curled in a ball, knees drawn up, fall pose rotated sideways, NO BOARD.
+BOTTOM RIGHT: ONLY the original empty wooden surfboard from reference in rear perspective, nose up at top, thick tail at bottom, no person.
+
+## [Falling ice](Tidefall/Resources/Art/calving.png)
+
+Photoreal isolated game asset on TRUE transparent background. A single monumental freshly broken calving chunk of glacial ice, a giant truck-sized angular boulder of blue polar glacier, tumbling in midair. Nearly square bulky irregular silhouette, broad massive craggy body, noticeably uneven angular sloping upper profile, cut steep sides, a few shard points, a slightly tilted rough fractured bottom. Seen head-on from sea level just below it. The entire piece is in the air, fully visible, centered with a narrow transparent margin. Intense translucent deep glacial turquoise and cobalt blue shaded face, brilliant white fresh snow crust on top, crisp backlit crystalline edges, long fine diagonal striations of trapped bubbles, deep navy fissures, fresh vivid aqua fracture facets, rimlit against thin arctic sunlight at upper left, dramatic dimensional realism like a fast shutter polar expedition photo. A dense powerful lone rock of glacier ice, about as tall as wide. No water surface, no wave, no environment, no background, no horizon, no fog, no reflection or cast shadow, no surrounding particles. One single object, no text, no labels, no border.

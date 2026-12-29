@@ -90,6 +90,13 @@ final class Artwork {
             atlas.cropping(to:CGRect(x:x,y:y,width:w,height:h))!
         }
     }()
+    let carves: [CGImage] = {
+        let atlas = load("carves","png")
+        return (0..<9).map { i in
+            atlas.cropping(to:CGRect(x:i%3*418,y:i/3*418,width:418,height:418))!
+        }
+    }()
+    lazy var calving = Self.load("calving","png")
     let aerials: [CGImage] = {
         let atlas = load("aerials","png")
         return (0..<4).map { i in
@@ -210,9 +217,9 @@ struct Camera {
     var tail: Double { title ? h*(0.917+tension*0.048) : h*0.849 }
     var wakeOffset: Double { quiet ? 0 : sin(run.distance*0.36 + time*2.3)*0.006*h }
     var jumpScale: Double { h*0.112 }
-    func animalVerticalScale(depth: Double) -> Double {
-        // The camera crops horizontally on a tablet. Near contact, the fin
-        // and the board must still use the same vertical metres on any screen.
+    func hazardVerticalScale(depth: Double) -> Double {
+        // The camera crops horizontally on a tablet. Near contact, ice,
+        // animals and the board must still use the same vertical metres on any screen.
         let t = min(1,max(0,depth/18))
         let focal = jumpScale*9.6
         return (focal + (zoom-focal)*t*t*(3-2*t))/(9.6+depth)
@@ -311,6 +318,8 @@ struct Camera {
                 disaster(c,wave:art.hazards[2],ice:art.hazards[3],volcano:art.islands[.caldera])
             }
             if run.underground { grotto(c) }
+            // A previous block can still pass the camera as the next one breaks free.
+            var blocks = run.icefalls.filter { (-5...Icefall.warning).contains($0.z-run.distance) }
             var animal = run.wakes.first { run.distance > $0.start-82 && run.distance < $0.crossing+8 }
             for fork in run.forks where fork.exit >= run.distance && fork.entrance-run.distance < 90 {
                 gate(c,fork)
@@ -321,6 +330,10 @@ struct Camera {
             for i in (run.passed..<end).reversed() {
                 let m = route[i], z = m.z-run.distance
                 guard z < 174 else { continue }
+                while let ice = blocks.last, z < ice.z-run.distance {
+                    icefall(c,ice)
+                    blocks.removeLast()
+                }
                 // Near pickups can pass in front of the animal. Distant
                 // reefs and amber stay behind its body throughout a breach.
                 if let wave = animal, z < depth(of:wave) {
@@ -355,6 +368,7 @@ struct Camera {
                 }
                 c.restoreGState()
             }
+            for ice in blocks.reversed() { icefall(c,ice) }
             if let wave = animal { giant(c,wave) }
             if run.caveVisible || run.underground { treasureTrail(c) }
             if run.event == .shark { chase(c) }
@@ -752,13 +766,16 @@ struct Camera {
         }
     }
 
-    // Coordinates are in the rider texture's 450-unit design space.
-    // Reflections use the same rail, nose and tail inlays as the rider.
-    private func board(_ c: CGContext, _ size: Double) {
+    var finishTint: (Double,Double,Double) {
+        let shades: [(Double,Double,Double)] = [(0.14,0.96,0.74),(1,0.51,0.24),(0.19,0.68,1),(1,0.79,0.19)]
+        return run.board == .classic && boardTier > 0 ? shades[boardTier-1] : boardTint
+    }
+
+    // Coordinates are in the neutral rider texture's 450-unit design space.
+    func board(_ c: CGContext, _ size: Double) {
         c.place(art.rider,-size*0.5,-size,size,size)
         guard boardTier > 0 || run.board != .classic else { return }
-        let shades: [(Double,Double,Double)] = [(0.14,0.96,0.74),(1,0.51,0.24),(0.19,0.68,1),(1,0.79,0.19)]
-        let (r,g,b) = run.board == .classic ? shades[boardTier-1] : boardTint
+        let (r,g,b) = finishTint
         c.saveGState()
         c.scaleBy(x:size/450,y:size/450)
         c.translateBy(x:-225,y:-450)
@@ -812,7 +829,10 @@ struct Camera {
         let sx = project(run.x,0).x
         let base = tail + wakeOffset
         let sy = base - run.altitude*jumpScale
-        let lean = run.lateral*0.016 + (quiet ? 0 : sin(time*2)*0.016)
+        if !title && run.crash != nil {
+            wipeout(c,sx,base,size)
+            return
+        }
         c.color(0.014,0.09,0.1,0.42)
         c.oval(sx,base-size*0.045,size*0.26,size*0.061)
         if run.altitude < 0.12 {
@@ -820,7 +840,7 @@ struct Camera {
             c.translateBy(x:sx,y:base)
             c.scaleBy(x:1,y:-0.55)
             c.setAlpha(0.25)
-            board(c,size)
+            ridingPose(c,size)
             c.restoreGState()
         }
         if tension > 0 {
@@ -843,9 +863,7 @@ struct Camera {
         if run.burstTime > 0 || run.perfectFlash > 0 || run.shortcutFlash > 0 { burst(c, sx, base, size) }
         c.saveGState()
         c.translateBy(x:sx,y:sy)
-        c.rotate(by:lean)
-        if let move = run.trick { aerial(c,move,size) }
-        else { board(c,size) }
+        ridingPose(c,size)
         c.restoreGState()
         if !quiet && run.coinFlash > 0.48 {
             let progress = (1-run.coinFlash)/0.52
@@ -876,10 +894,12 @@ struct Camera {
             let side = i%2 == 0 ? 1.0 : -1.0
             let age = (k*0.618+drift).truncatingRemainder(dividingBy:1)
             let jitter = sin(k*333.119)
-            let span = age*size*force
+            let outside = max(0,-side*run.carve)
+            let span = age*size*force*(1+0.65*outside)
             let x = sx + side*(size*0.122+span*(0.88+jitter*0.49)) - age*run.lateral*h*0.012
             let curve = 0.9*age - (0.25+0.11*cos(k*82))*sin(age*Double.pi)
-            let y = sy + size*(force*curve - 0.065 + 0.035*jitter)
+            let spray = outside*(0.18+0.23*cos(k*11))*sin(age*Double.pi)
+            let y = sy + size*(force*curve - 0.065 + 0.035*jitter - spray)
             let r = size*(0.005 + (1-age)*0.015*(1+cos(k*33)))
             c.color(0.69,0.94,0.97,0.21*(1-age))
             c.oval(x,y,2.2*r,r)
@@ -957,7 +977,7 @@ private extension Camera {
         guard lift > -0.3 else { return }
         c.saveGState()
         c.translateBy(x:p.x,y:p.y)
-        c.scaleBy(x:side*unit,y:animalVerticalScale(depth:depth))
+        c.scaleBy(x:side*unit,y:hazardVerticalScale(depth:depth))
         c.setAlpha(min(1,max(0,(lift+0.3)/1.2))*min(1,(depth+2.56)/1.65))
         let shadow = max(0, min(1,lift/4))
         c.color(0.025,0.09,0.1,0.63*shadow)
