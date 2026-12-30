@@ -25,6 +25,7 @@ final class Session: ObservableObject {
     private var held = Set<SurfKey>()
     private var keyboardCharge = false
     private let store: UserDefaults
+    private let drawCourse: (Int?) -> Int
     private var start = 0.0, previous = 0.0, accumulator = 0.0
     private var foreground = true
     private var returnTo: Screen = .harbor
@@ -32,8 +33,10 @@ final class Session: ObservableObject {
     private let instrument: Instrument?
     var isTitle: Bool { !ticket }
     var newRecord = false
-    init(store: UserDefaults = .standard, audible: Bool = true) {
+    init(store: UserDefaults = .standard, audible: Bool = true,
+         drawCourse: @escaping (Int?) -> Int = CourseLayout.draw) {
         self.store = store
+        self.drawCourse = drawCourse
         book = Journal.load(store)
         instrument = audible ? Instrument() : nil
         book.importFinishes()
@@ -222,11 +225,14 @@ final class Session: ObservableObject {
         keyboardCharge = false
         ticket = true
         trace = GhostTrace()
-        // Remember only the last draw for each course. Even a restart of
-        // the app must not repeat either strike on the next attempt.
+        // A cancelled draw never gets here. Save both choices per level
+        // so a retry also changes the course after relaunching the app.
         let key = "tidefall.strikes.v1.\(ride.level.rawValue)"
         let layout = DisasterStrike.draw(ride.level,after:store.object(forKey:key) as? Int)
-        ride.launch(tension,gear:book,pattern:layout)
+        let courseKey = "tidefall.course.v1.\(ride.level.rawValue)"
+        let variant = drawCourse(store.object(forKey:courseKey) as? Int)
+        ride.launch(tension,gear:book,pattern:layout,variant:variant)
+        store.set(variant,forKey:courseKey)
         store.set(layout,forKey:key)
         tension = 0
         accumulator = 0

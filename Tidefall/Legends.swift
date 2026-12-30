@@ -91,7 +91,7 @@ enum Trick: Int, CaseIterable {
 }
 
 struct Passage {
-    // Odd turns have a single jump slot 13 m before the arch. Each tunnel
+    // Odd turns have a single jump slot before the arch. Each tunnel
     // ends before the following wildlife crossing, pursuit or finish line.
     private static let turns = [3,11,23]
     static var count: Int { turns.count }
@@ -142,7 +142,7 @@ extension Voyage {
     // currently lined up with a gap. Give the whole turn a takeoff cue.
     var caveJump: Bool {
         guard caveVisible, altitude == 0, vertical == 0, speed > 4.6 else { return false }
-        let ahead = Self.jumpCenter(passage.turn) - distance
+        let ahead = layout.jumpCenter(passage.turn) - distance
         return ahead <= 0.68*(speed-1) && ahead >= 0.2*forwardSpeed
     }
     var treasureValue: Int { powered(.lantern) ? 120 : 60 }

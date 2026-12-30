@@ -24,7 +24,7 @@ Open **Surf Club** at the harbor with **B**. Use **A / D** to switch between boa
 
 Each crossing has **three stamps**. Finish for 40 amber, land three tricks in a single ride for 60 and recover any one cave crystal for 80. These are first-time rewards for each course. You keep earned stamps even if you wipe out later. Earlier finishes count toward Eclipse.
 
-**Night and ghost races.** Finish a course to unlock its night ride. Press **N** or tap the moon at that harbor. Finish again after updating to record a ghost. Use **R** or the stopwatch to show or hide the fastest run. A positive split means you are ahead. The game saves one fastest replay for each course and lighting mode locally.
+**Night and ghost races.** Finish a course to unlock its night ride. Press **N** or tap the moon at that harbor. Finish again after updating to record a ghost. Use **R** or the stopwatch to show or hide the fastest run. A positive split means you are ahead. The game saves one fastest replay for each course and lighting mode locally. The ghost follows the line you took on that ride. Use the split to judge your pace and watch the current course for obstacles.
 
 | Stormbreak at night | Racing your ghost |
 | --- | --- |
@@ -64,6 +64,8 @@ Every course has a green, blue and ember-lit passage. Each crystal pays **60 amb
 ## Avoid collisions
 
 Lean into a turn with **← / →**, **A / D** or a drag. Hold a turn to dig in the rail and throw a fan of spray. Release the key to hold your line. The rider extends at takeoff, tucks at the apex and bends her knees to absorb the landing.
+
+**Expect a different line on each ride.** Every level has eight layouts. Reefs move, animals cross at different distances and in a different order, and the barriers on levels 2–10 move with their coin trails. The first coin arc still peaks at 72 m. Watch the chevrons and raised coins to time later jumps. Pausing keeps the same layout. A retry always changes it, even after you switch levels or quit the game.
 
 **Any collision ends the ride immediately.** Watch for reefs, ice floes, full-width barriers, animals and the orange rings that mark disaster strikes. Your amber and best distance are saved at impact. Tap to skip the wipeout and see the results. With Reduce Motion enabled, the results appear right away. Press **Enter** to return to the harbor for another try.
 
@@ -115,7 +117,7 @@ The Lost Coast teaches current chains. The Ice Passage adds three full-width jum
 | Jump four fallen trees on the way to Firefly Lagoon. | Clear five sandstone ledges before Sunset Spires. |
 | **5 · The Drowned City** | **6 · Stormbreak** |
 | ![Moonlit Temple in The Drowned City](Preview/Level5-3.jpg) | ![A breaker at Basalt Point](Preview/Jump6.jpg) |
-| Jump the six sunken walls. In the Aqueduct, clear the wall at 860 m, then watch for the crocodile at 952 m. | Time seven breakers in driving rain. |
+| Jump the six sunken walls. In the Aqueduct, follow the chevrons and watch for the animal near the end of the channel. | Time seven breakers in driving rain. |
 | **7 · The Crystal Deep** | **8 · The Ash Coast** |
 | ![Purple crystals at Amethyst Hall](Preview/Level7-2.jpg) | ![Volcanic shore at Lava Falls](Preview/Level8-2.jpg) |
 | Cross eight crystal seams through the caves. | Surf past Lava Falls over nine molten ridges. |
@@ -191,7 +193,7 @@ Your first upgrade adds jade inlays to the Driftwood board. The rails and deck c
 
 Choose **Level 2** at the harbor or press **2**. After finishing The Lost Coast, **Enter** takes you straight to the second harbor. Hold **Space** and release when the bar turns turquoise.
 
-The new slalom starts in **Mammoth Fjord**, dives under the ice of **Crystal Vault** at 500 m and emerges into **Aurora Sound** at 1,000 m. Steer between the ice floes. A low ice shelf spans the channel at 260, 740 and 1,220 m. Watch for the countdown and jump on the gold prompt. Each clean jump earns **5 amber** and saves your speed.
+The new slalom starts in **Mammoth Fjord**, dives under the ice of **Crystal Vault** at 500 m and emerges into **Aurora Sound** at 1,000 m. Steer between the ice floes. Three ice shelves span the channel, one in each region. Their positions change on each launch. Watch for the countdown and jump on the gold prompt. Each clean jump earns **5 amber** and saves your speed.
 
 | Crystal Vault | Aurora Sound |
 | --- | --- |
@@ -220,7 +222,7 @@ With touch or a mouse, hold the launch button until the bar turns turquoise, the
 
 Follow the amber trails through **Fern Strait**, **Thunder Arch** at 500 m and **Ember Reach** at 1,000 m. This is one continuous crossing. The counter at bottom left shows the distance to the next region or the 1,500 m finish. If you stay on a collision course, the reef prompt marks a good time to jump. Steering around the rocks keeps the board low for the next current.
 
-Pause and choose **End & collect** to bank a partial ride. Each level has its own distance record. Your amber and upgrades carry over between levels. The game remembers your last harbor, preferences and last strike layout for each crossing on this device. Interrupted runs pause while the app remains in memory.
+Pause and choose **End & collect** to bank a partial ride. Each level has its own distance record. Your amber and upgrades carry over between levels. The game remembers your last harbor, preferences and the last course and strike layouts for each crossing on this device. Interrupted runs pause while the app remains in memory.
 
 ![Following an amber trail](Preview/Run.jpg)
 
@@ -240,7 +242,8 @@ On a Mac with current Swift command-line tools, run these scripts from the repos
 
 - `bash Tests/check.sh` exercises keyboard and touch controls, all ten courses, full shortcut and wake runs, precision landing windows, sequential coin pickups at starting and maximum gear ranks, fatal reef, barrier and animal contacts, safe wake edges, shelf timing and rewards, jump physics, interruptions, purchases, save recovery, replay and the instrument buffers.
 - `Tests/IcefallChecks.swift` checks all layouts across the ten courses, changed positions on retries and relaunch, edge collisions, jumps with maximum springs, dodges with a 300 ms reaction time, sound triggers, saving once at impact and replay after the wipeout.
-- `Tests/SpeedRideChecks.swift` checks late takeoffs at 38 m/s with a landing boost, then rides each course on the main and gold routes with fully upgraded gear and a 300 ms delay before jumping.
+- `Tests/LayoutChecks.swift` compares all eight layouts per course, checks collisions and coin alignment, and exercises retries, level changes, pause, canceled launches and restarting the session.
+- `Tests/SpeedRideChecks.swift` checks late takeoffs with a landing boost. It rides all 80 layouts on the main and gold routes with fully upgraded gear and a 300 ms reaction delay. Each keyboard run reaches 38 m/s. A second run restores the speed cap every frame. Both paths must clear every possible strike position.
 - `Tests/PassageChecks.swift` rides all ten levels on starter and max gear, follows all three cave cues with a 300 ms reaction delay, lands three tricks, retrieves each crystal and checks the ghost at the finish. Separate runs check missed entrances.
 - `bash Tests/motion.sh` checks the Metal renderer on a Mac with a GPU. It holds time still, changes distance and measures the direction of water and shoreline movement in all 30 regions.
 - `bash Tests/capture.sh` renders harbor, encounter, challenge and results screens in `.build/frames`. The illustrations here are compressed examples of those macOS renders.

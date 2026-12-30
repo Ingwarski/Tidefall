@@ -80,7 +80,7 @@ extension Checks {
         for item in [Gear.springs, .magnet, .guardRails] { upgraded.rig[item.rawValue] = 4 }
         func approach(_ z: Double, x: Double, gear: Journal, level: Level = .coast) -> Voyage {
             var ride = Voyage(level:level)
-            ride.launch(1,gear:gear)
+            ride.launch(1,gear:gear,variant:0)
             ride.distance = z - 0.05
             ride.passed = ride.marks.prefix { $0.z < ride.distance }.count
             ride.vertical = 0
@@ -97,7 +97,7 @@ extension Checks {
             precondition(ride.airCoins == coins && ride.earned == coins * Voyage.coinValue)
             return coins
         }
-        let apex = Voyage.course.first { $0.kind == .coin && $0.z == 72 }!.coinHeight
+        let apex = Voyage().marks.first { $0.kind == .coin && $0.z == 72 }!.coinHeight
         precondition(collect(apex-0.05) == 0 && collect(apex+0.05) == 1)
         precondition(collect(apex+0.05,x:3) == 0 && collect(apex+0.05,x:3,gear:upgraded) == 1)
         precondition(collect(apex+0.05,x:4,gear:upgraded) == 0 && collect(0,gear:upgraded) == 0)
@@ -115,7 +115,7 @@ extension Checks {
         }
         let base = flight(Journal()), high = flight(upgraded)
         precondition(abs(high.peak/base.peak - 1.4) < 0.01 && abs(high.ticks-base.ticks) <= 1)
-        let reef = Voyage.course.first { $0.kind == .reef }!
+        let reef = Voyage().marks.first { $0.kind == .reef }!
         for gear in [Journal(),upgraded] {
             var ride = approach(reef.z,x:reef.x,gear:gear)
             _ = ride.step(dt,gear:gear)
@@ -123,7 +123,7 @@ extension Checks {
         }
         // Guard rails extend the countdown at both slow and capped speeds.
         // They must never turn an early warning into a premature takeoff cue.
-        let shelf = Voyage.iceCourse.first { $0.kind == .shelf }!
+        let shelf = Voyage(level:.ice).marks.first { $0.kind == .shelf }!
         for rank in 0...4 {
             var board = Journal()
             board.rig[Gear.guardRails.rawValue] = rank

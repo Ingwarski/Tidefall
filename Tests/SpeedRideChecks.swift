@@ -3,7 +3,7 @@ import Foundation
 extension Checks {
     // Check the path between consecutive jumps, including optional coin
     // arcs. A full run down the safe lane can miss a trap at a side reef.
-    static func jumpSpacing() {
+    static func jumpSpacing(variant: Int) {
         // Longest carry with the lowest clearance: fast hull and wax,
         // no springs. Start at the very end of the advertised jump window.
         var gear = Journal()
@@ -13,13 +13,13 @@ extension Checks {
         let dt = 1.0/120
         var count = 0
         for level in Level.allCases {
-            let targets = Voyage(level:level).marks.filter {
+            let targets = Voyage(level:level,variant:variant).marks.filter {
                 $0.kind == .reef || $0.kind == .shelf || ($0.kind == .coin && $0.coinIndex == 2)
             }
             for mark in targets {
                 guard let next = targets.first(where: { $0.z > mark.z }) else { continue }
                 var v = Voyage(level:level)
-                v.launch(1,gear:gear)
+                v.launch(1,gear:gear,variant:variant)
                 v.vertical = 0
                 v.speed = speed
                 v.perfectFlash = 1.3
@@ -27,7 +27,7 @@ extension Checks {
                 v.passed = v.marks.prefix { $0.z <= v.distance }.count
                 v.x = min(Voyage.width,max(-Voyage.width,mark.x))
                 v.steer(v.x)
-                let pair = "\(level.title) \(mark.kind) at \(mark.z) to \(next.z)"
+                let pair = "\(level.title) layout \(variant) \(mark.kind) at \(mark.z) to \(next.z)"
                 precondition(v.jumpWindow || v.coinCue(gear:gear)?.takeoff == true,pair)
                 precondition(v.jump())
                 let wave = v.wakes.first { $0.crossing > mark.z && $0.crossing < next.z }
@@ -51,21 +51,25 @@ extension Checks {
                 count += 1
             }
         }
-        print("PASS",count,"late takeoffs at 38 m/s plus a perfect landing boost")
+        print("PASS layout",variant,count,"late takeoffs at 38 m/s plus a perfect landing boost")
     }
 
     // Full throttle, with an 18-frame reaction time at 60 Hz. Only the
     // displayed barrier or shortcut cue can schedule a jump. No distance presets.
     @MainActor static func speedRides(_ defaults: UserDefaults) {
-        jumpSpacing()
-        for level in Level.allCases {
-            fullSpeed(level, gold:false, defaults:defaults)
-            fullSpeed(level, gold:true, defaults:defaults)
+        for variant in CourseLayout.variants {
+            jumpSpacing(variant:variant)
+            for level in Level.allCases {
+                for gold in [false,true] {
+                    fullSpeed(level,variant:variant,gold:gold,holdCap:false,defaults:defaults)
+                    fullSpeed(level,variant:variant,gold:gold,holdCap:true,defaults:defaults)
+                }
+            }
         }
     }
 
-    @MainActor private static func fullSpeed(_ level: Level, gold: Bool, defaults: UserDefaults) {
-        let game = Session(store:defaults,audible:false)
+    @MainActor private static func fullSpeed(_ level: Level, variant: Int, gold: Bool, holdCap: Bool, defaults: UserDefaults) {
+        let game = Session(store:defaults,audible:false,drawCourse:{ _ in variant })
         game.book = Journal()
         game.book.rig = Array(repeating:4,count:Gear.allCases.count)
         game.select(level)
@@ -80,11 +84,19 @@ extension Checks {
         precondition(game.tension == 1, "\(level.title) failed to reach full launch charge")
         game.key(.space,down:false)
 
+        precondition(game.ride.variant == variant)
         var held: SurfKey?
         var jumpAt: Int?
         var jumps = 0
         var peak = 0.0
+        // A clear line must work for every draw of the two disaster strikes.
+        // Steering below depends only on currents, wakes and gold gates.
+        let impacts = DisasterStrike.layouts(level).flatMap { $0 }.sorted { $0.z < $1.z }
+        var checked = 0
         while game.screen == .riding && frame < 60*90 {
+            // Stress the fastest approach separately from the unmodified
+            // keyboard run. Restore water drag losses but keep all boosts.
+            if holdCap { game.ride.speed = 38 }
             let ride = game.ride
             peak = max(peak,ride.speed)
             let next = ride.marks[ride.passed...].first { $0.kind == .current }
@@ -107,13 +119,22 @@ extension Checks {
                 jumpAt = nil
             }
             tick()
+            while checked < impacts.count && impacts[checked].z <= game.ride.distance {
+                let impact = impacts[checked]
+                // Even three 120 Hz steps at full fin speed (18.8 m/s)
+                // cover less than 0.48 m laterally within this 60 Hz frame.
+                precondition(abs(ride.x-impact.x) >= impact.radius + 0.48,
+                             "\(level) layout \(variant) at \(impact.z) m, x \(ride.x) vs \(impact.x)")
+                checked += 1
+            }
         }
         let ride = game.ride
-        let details = "\(level.title) at \(ride.distance) m, peak \(peak) m/s, cleared \(ride.shelvesCleared)/\(level.barrierCount), crash \(String(describing:ride.crash))"
+        let details = "\(level.title) layout \(variant), gold \(gold), hold cap \(holdCap) at \(ride.distance) m, peak \(peak) m/s, cleared \(ride.shelvesCleared)/\(level.barrierCount), crash \(String(describing:ride.crash))"
         precondition(game.screen == .logbook && ride.arrived && ride.crash == nil,details)
+        precondition(checked == impacts.count,details)
         precondition(peak == 38 && ride.wakeMetres > 0,details)
         precondition(ride.shortcuts == (gold ? 3 : 0),details)
         precondition(jumps == level.barrierCount + ride.shortcuts && ride.shelvesCleared == level.barrierCount,details)
-        print("PASS",level.title,"at 38 m/s with 0.30 s reaction delay,",ride.shelvesCleared,"barriers,",ride.shortcuts,"shortcuts")
+        print("PASS",level.title,"layout",variant,holdCap ? "held" : "reached","38 m/s with 0.30 s reaction delay,",ride.shelvesCleared,"barriers,",ride.shortcuts,"shortcuts,",checked/2,"strike pairs")
     }
 }

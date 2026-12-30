@@ -10,7 +10,7 @@ extension Checks {
             for speed in [24.0,32,38] {
                 for x in [-3.5,-2.35,0] {
                     var v = Voyage(level:.ruins)
-                    v.launch(1,gear:gear)
+                    v.launch(1,gear:gear,variant:0)
                     v.speed = speed
                     v.vertical = 0
                     v.distance = 711
@@ -53,7 +53,7 @@ extension Checks {
                     board.rig = Array(repeating:rank,count:Gear.allCases.count)
                     for x in [-Voyage.width,0,Voyage.width] {
                         var ride = Voyage(level:level)
-                        ride.launch(1,gear:board)
+                        ride.launch(1,gear:board,variant:0)
                         ride.vertical = 0
                         ride.speed = 30
                         ride.x = x

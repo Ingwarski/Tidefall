@@ -69,7 +69,7 @@ extension Checks {
         let dt = 1.0/120
         func start(_ z: Double, _ x: Double) -> Voyage {
             var v = Voyage()
-            v.launch(1,gear:gear)
+            v.launch(1,gear:gear,variant:0)
             precondition(v.board == board && v.night == night)
             v.distance = z
             v.passed = v.marks.prefix { $0.z <= z }.count
@@ -80,7 +80,7 @@ extension Checks {
             return v
         }
 
-        let wave = Level.coast.wakes[0]
+        let wave = Voyage().wakes[0]
         func pass(_ gap: Double) -> Voyage {
             start(wave.crossing-0.05,wave.tail-wave.direction*(Wake.boardRadius+gap))
         }
@@ -117,7 +117,7 @@ extension Checks {
         for _ in 0..<20 { _ = jump.step(dt,gear:gear) }
         precondition(!jump.jumping && jump.trick == nil && jump.trickCount == 1)
         precondition(jump.earned == (kestrel ? 20 : 10) && (jump.speed > 26) == kestrel)
-        let reef = Voyage.course.first { $0.kind == .reef }!
+        let reef = Voyage().marks.first { $0.kind == .reef }!
         var crash = start(reef.z-0.05,reef.x)
         precondition(crash.jump() && crash.perform(.grab))
         _ = crash.step(dt,gear:gear)

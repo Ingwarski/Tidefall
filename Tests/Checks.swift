@@ -5,11 +5,11 @@ import AVFoundation
 struct Checks {
     static func cross(_ charge: Double, _ book: Journal, following: Bool) -> Voyage {
         var game = Voyage()
-        game.launch(charge,gear:book)
+        game.launch(charge,gear:book,variant:0)
         var seen = Set<Int>()
         var ticks = 0
         while !game.finished {
-            if following, let turn = Voyage.course[game.passed...].first(where: { $0.kind == .current }) {
+            if following, let turn = game.marks[game.passed...].first(where: { $0.kind == .current }) {
                 game.steer(turn.x)
             }
             let prior = game.distance
@@ -54,7 +54,7 @@ struct Checks {
         pro.rig[0...2] = [4,4,4]
         let equipped = cross(1,pro,following:false)
         let equippedSkilled = cross(1,pro,following:true)
-        let reefs = Voyage.course.filter { $0.kind == .reef }
+        let reefs = Voyage().marks.filter { $0.kind == .reef }
         // Straight runs all end at the same rock. Compare the time needed to
         // reach it, so charge and launch upgrades still have to improve speed.
         for run in [low,full,equipped] {
@@ -68,7 +68,7 @@ struct Checks {
             precondition(abs(first.x-second.x) > first.size+second.size+0.72)
         }
         var surface = Voyage()
-        surface.launch(1,gear:b)
+        surface.launch(1,gear:b,variant:0)
         surface.steer(-20)
         precondition(surface.target == -Voyage.width)
         surface.steer(0)
@@ -151,7 +151,7 @@ struct Checks {
         s.accessibleLaunch()
         precondition(s.ride.speed == 29)
         for _ in 0..<6000 where s.screen == .riding {
-            if let next = Voyage.course[s.ride.passed...].first(where: { $0.kind == .current }) {
+            if let next = s.ride.marks[s.ride.passed...].first(where: { $0.kind == .current }) {
                 s.steer(next.x)
             }
             frames(1)
@@ -186,7 +186,7 @@ struct Checks {
         let bars = [4,8,8,16]
         precondition(score.layers.count == bars.count)
         var ride = Voyage()
-        ride.launch(1,gear:Journal())
+        ride.launch(1,gear:Journal(),variant:0)
         let harbor = TideScore.mix(ride,sailing:false)
         let riding = TideScore.mix(ride,sailing:true)
         ride.distance = 230
@@ -236,6 +236,8 @@ struct Checks {
         air(isolated)
         isolated.removePersistentDomain(forName:suite)
         surf(isolated)
+        isolated.removePersistentDomain(forName:suite)
+        layoutChecks(isolated)
         isolated.removePersistentDomain(forName:suite)
         speedRides(isolated)
         isolated.removePersistentDomain(forName:suite)

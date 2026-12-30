@@ -4,6 +4,7 @@ extension Checks {
     static func perilChecks() {
         let dt = 1.0/120
         for level in Level.allCases {
+            let wakes = Voyage(level:level).wakes
             let disaster: Peril = level.isPolar ? .glacier : (level == .caldera || level == .comet ? .eruption : .tsunami)
             var quick = PerilRun()
             var distance = 410.0
@@ -20,7 +21,7 @@ extension Checks {
                     precondition(quick.intensity == 0 && quick.danger == 0)
                 } else {
                     precondition(!(665...785).contains(distance))
-                    precondition(!level.wakes.contains { ($0.start...$0.end).contains(distance) })
+                    precondition(!wakes.contains { ($0.start...$0.end).contains(distance) })
                     if (515...570).contains(distance) || (1180...1230).contains(distance) {
                         precondition(quick.intensity == 1 && quick.danger == 0)
                     }
@@ -52,7 +53,7 @@ extension Checks {
         let gear = Journal()
         for steer in [false,true] {
             var ride = Voyage()
-            ride.launch(1,gear:gear)
+            ride.launch(1,gear:gear,variant:0)
             ride.distance = 434
             ride.passed = ride.marks.prefix { $0.z <= ride.distance }.count
             ride.speed = 23

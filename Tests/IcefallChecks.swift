@@ -8,7 +8,7 @@ extension Checks {
             var timings = Set<[Double]>()
             for (pattern,layout) in layouts.enumerated() {
                 var ride = Voyage(level:level)
-                ride.launch(1,gear:Journal(),pattern:pattern)
+                ride.launch(1,gear:Journal(),pattern:pattern,variant:0)
                 precondition(ride.strikes == layout,level.title)
                 let pads = checkLayout(ride)
                 // Inspect every lateral placement, but drive each timing pair just once.
@@ -67,7 +67,7 @@ extension Checks {
         var high = Journal()
         high.rig[Gear.springs.rawValue] = 4
         var air = Voyage(level:source.level)
-        air.launch(1,gear:high,pattern:0)
+        air.launch(1,gear:high,pattern:0,variant:0)
         precondition(air.strikes == source.strikes,context)
         air = approachStrike(air,at:strike.z-19,x:strike.x)
         precondition(air.jump())

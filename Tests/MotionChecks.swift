@@ -132,14 +132,16 @@ enum MotionChecks {
             precondition(Set(night.wakes.map(\.species)) == [0,1,2])
             precondition(nightView.project(0,0).x == 384)
             precondition(Seascape.ocean!.snapshot(nightView.frame,width:384,height:512) != nil)
-            for rank in [0,4] {
+            for variant in CourseLayout.variants {
+                let rank = variant.isMultiple(of:2) ? 0 : 4
                 var book = Journal()
                 book.rig[Gear.trimmer.rawValue] = rank
                 book.rig[Gear.foil.rawValue] = rank
                 var ride = Voyage(level:level)
-                ride.launch(1,gear:book)
+                ride.launch(1,gear:book,variant:variant)
                 ride.distance = 111
                 var scene = Camera(run:ride,time:8,title:false,tension:0,quiet:false,w:844,h:390)
+                precondition(scene.frame.fork.w == Float(ride.forks[0].goldX))
                 precondition(scene.frame.lanes.x == Float(ride.currentRadius))
                 precondition(scene.frame.lanes.y == Float(Fork.radius))
                 ride.distance = 350

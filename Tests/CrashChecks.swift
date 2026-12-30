@@ -10,7 +10,7 @@ extension Checks {
                 gear.rig = Array(repeating:rank,count:Gear.allCases.count)
                 func approach(_ z: Double, _ x: Double) -> Voyage {
                     var ride = Voyage(level:level)
-                    ride.launch(1,gear:gear)
+                    ride.launch(1,gear:gear,variant:0)
                     ride.vertical = 0
                     ride.distance = z - 0.05
                     ride.passed = ride.marks.prefix { $0.z < ride.distance }.count
@@ -38,7 +38,7 @@ extension Checks {
                     precondition(!clear.finished && clear.crash == nil && clear.clearance > 0)
                     reefs += 1
                 }
-                for wave in level.wakes {
+                for wave in Voyage(level:level).wakes {
                     let x = wave.tail + wave.direction * 2
                     precondition(abs(x) < Voyage.width)
                     let hit = approach(wave.crossing,x)
@@ -75,7 +75,7 @@ extension Checks {
         // that the board really covered before hitting the sandstone ledge.
         for start in [35.85,35.98] {
             var v = Voyage(level:.canyon)
-            v.launch(1,gear:Journal())
+            v.launch(1,gear:Journal(),variant:0)
             v.distance = 379.96
             v.passed = v.marks.prefix { $0.z <= v.distance }.count
             v.vertical = 0
@@ -92,7 +92,7 @@ extension Checks {
         // Where the reef and animal warnings overlap, the combined
         // jump-and-steer prompt must really offer a way through on starter gear.
         var dodge = Voyage()
-        dodge.launch(1,gear:Journal())
+        dodge.launch(1,gear:Journal(),variant:0)
         dodge.distance = 304
         dodge.speed = 36
         dodge.vertical = 0
@@ -104,7 +104,7 @@ extension Checks {
         precondition(!dodge.finished && dodge.crash == nil && dodge.x < -4)
 
         // Two actual rides from a full launch. No preset position or finish.
-        let game = Session(store:defaults,audible:false)
+        let game = Session(store:defaults,audible:false,drawCourse:{ _ in 0 })
         game.book = Journal()
         game.select(.coast)
         var time = 10.0

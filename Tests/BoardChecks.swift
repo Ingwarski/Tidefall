@@ -41,7 +41,7 @@ extension Checks {
             gear.bank = 200
             for _ in 0..<rank { precondition(gear.buy(item)) }
             var v = Voyage(level:level)
-            v.launch(1,gear:gear)
+            v.launch(1,gear:gear,variant:0)
             v.vertical = 0
             v.distance = z
             v.passed = v.marks.prefix { $0.z <= z }.count
@@ -68,7 +68,7 @@ extension Checks {
         var pad = run(.booster,0,49.9)
         advance(&pad,to:50)
         let drag = turnCost(0)
-        let wake = Level.coast.wakes[1] // Mid-channel, with room to test the widest foil.
+        let wake = Voyage().wakes[1] // Mid-channel, with room to test the widest foil.
         for rank in 1...4 {
             // Probe halfway across the extra reach of exactly one rank.
             let edge = Double(rank) - 0.5
@@ -124,7 +124,7 @@ extension Checks {
             precondition(barrier.jump())
             advance(&barrier,to:261)
             precondition(barrier.shelvesCleared == 1 && barrier.earned == 5 + rank)
-            let fork = Level.coast.forks[0]
+            let fork = Voyage().forks[0]
             var gold = run(.rudder,rank,fork.rockZ - 15,fork.goldX)
             precondition(gold.shortcutJump && gold.jump())
             advance(&gold,to:fork.exit + 1)

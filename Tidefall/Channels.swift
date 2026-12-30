@@ -41,7 +41,7 @@ struct Wake {
     // blue wake. Its last tail position is measured at the board's waterline.
     let species: Int
     let clearance: Double
-    var crossing: Double { first + 2 }
+    let crossing: Double
     var direction: Double { from > 0 ? -1 : 1 }
     var name: String { ["Whale","Octopus","Crocodile"][species] }
     var length: Double { [20.0,17,12][species] }
@@ -89,31 +89,18 @@ struct Wake {
         return altitude < height
     }
 
-    init(_ level: Level, turn: Int) {
+    init(_ level: Level, turn: Int, variant: Int) {
         let lanes = level.world.lanes
         clearance = 1.54 - Double(level.rawValue-1)*0.04
         first = Double(turn*60 + 50)
-        species = (Int(first/500) + level.rawValue - 1) % 3
+        // The wake still links the same two currents. Cross from five
+        // metres before the first pad to two metres beyond it.
+        crossing = first + 2 - Double(CourseLayout.phase(variant, turn:turn))
+        species = (Int(first/500) + level.rawValue - 1 + variant) % 3
         from = lanes[turn]
         to = lanes[turn+1]
     }
 
-}
-
-extension Level {
-    // The old coast bends at turn eight. Other courses branch at turn ten.
-    private static let routes: [[Fork]] = allCases.map { level in
-        let turns = level == .coast ? [2,8,18] : [2,10,18]
-        return zip(turns,level.world.gold).map { Fork(level.world.lanes, turn:$0, gold:$1) }
-    }
-    private static let swells: [[Wake]] = allCases.map { level in
-        // Give the Aqueduct wall its own approach. The crocodile
-        // pass follows the wall at 952 m, clear of the landing.
-        let middle = level == .ruins ? 15 : 13
-        return [5,middle,21].map { Wake(level,turn:$0) }
-    }
-    var forks: [Fork] { Self.routes[rawValue-1] }
-    var wakes: [Wake] { Self.swells[rawValue-1] }
 }
 
 extension Voyage {
@@ -123,8 +110,6 @@ extension Voyage {
     static let landingRadius = 3.5
     static let landingWidth = 1.25
 
-    var forks: [Fork] { level.forks }
-    var wakes: [Wake] { level.wakes }
     var upcomingFork: Fork? {
         forks.first { distance >= $0.exit - 72 && distance < $0.exit }
     }

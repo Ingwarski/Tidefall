@@ -362,7 +362,7 @@ extension Checks {
         for _ in 0..<1600 {
             guard game.screen == .riding else { break }
             let ride = game.ride
-            let lane = Voyage.course[ride.passed...].first { $0.kind == .current }?.x ?? ride.x
+            let lane = ride.marks[ride.passed...].first { $0.kind == .current }?.x ?? ride.x
             let offset = lane - ride.x
             let desired: Int? = abs(offset) < 0.9 ? nil : (offset < 0 ? kVK_LeftArrow : kVK_RightArrow)
             if desired != steering {

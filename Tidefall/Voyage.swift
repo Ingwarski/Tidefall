@@ -143,88 +143,18 @@ struct Voyage {
         }
     }
 
-    static func placeCoins(in list: inout [Mark], turn: Int, from: Double, to: Double) {
-        guard !turn.isMultiple(of:2) else { return }
-        let slope = turn == 1 ? 0 : (to - from)/60
-        trail(&list,center:jumpCenter(turn),x:from + 27*slope,slope:slope)
-    }
-
-    static let course: [Mark] = {
-        // Curving strings of amber lead into a current. Each reef leaves a navigable line.
-        var list: [Mark] = []
-        let lanes = Level.coastLanes
-        for i in lanes.indices {
-            let z = Double(i * 60)
-            let lane = lanes[i]
-            let from = lanes[max(0, i-1)]
-            placeCoins(in:&list,turn:i,from:from,to:lane)
-            for k in 1...3 {
-                list.append(Mark(.amber, from + (lane-from)*Double(k)/3, z + 8 + 10*Double(k)))
-            }
-            list.append(Mark(.current, lane, z + 50))
-            let side = i % 2 == 0 ? 1.0 : -1.0
-            if let fork = Level.coast.forks.first(where: { $0.exit == z+50 }) {
-                // The opening trail needs a landing before the first reef.
-                // Leave the turquoise route open on the right of the rock.
-                if i == 2 { list.append(Mark(.reef,0,fork.rockZ,1.37)) }
-                list.append(Mark(.reef, fork.goldX, fork.rockZ, Fork.radius-0.36))
-            } else if i > 2 {
-                let blocked = lane == 0 ? side*4 : (abs(lane) >= 3 ? 0 : (lane < 0 ? 4.0 : -4.0))
-                let center = jumpCenter(i)
-                let line = from + (lane-from)*(center-z+10)/60
-                let limit = 1.2 + Double(i%3)*0.17
-                let rock = blocked < lane ? min(blocked,line-limit-1.1) : max(blocked,line+limit+1.1)
-                list.append(Mark(.reef,rock,center,limit))
-                let outer = lane >= 0 ? -6.2 : 6.2
-                if i > 6 && i%3 != 0 && abs(outer-rock) > 4.0 && abs(outer-line) > 2.7 {
-                    list.append(Mark(.reef,outer,center,1.6))
-                }
-            }
-            list.append(Mark(.headland, side * (15 + Double(i%4)), z + 21, 3.0 + Double(i%5)))
-            list.append(Mark(.headland, -side * 17, z + 54, 4.5))
-        }
-        return list.sorted { $0.z < $1.z }
-    }()
-
     static let shelfBonus = 5
-    static let iceCourse: [Mark] = {
-        // The repeated lanes at 4, 12 and 20 give each shelf a straight approach
-        // and a full 30 metres to land before the next current.
-        let lanes = Level.iceLanes
-        var list: [Mark] = []
-        for (i,lane) in lanes.enumerated() {
-            let z = Double(i * 60)
-            let from = lanes[max(0,i-1)]
-            placeCoins(in:&list,turn:i,from:from,to:lane)
-            let shelf = i == 4 || i == 12 || i == 20
-            list.append(Mark(.current, lane, z+50))
-            if shelf {
-                list.append(Mark(.shelf, 0, z+20, Voyage.width))
-                trail(&list,center:z+20,x:lane,slope:0)
-                list.append(Mark(.amber, lane, z+6))
-                list.append(Mark(.amber, lane, z+35))
-            } else {
-                for k in 1...3 {
-                    let u = Double(k)/3
-                    list.append(Mark(.amber, from+(lane-from)*u, z+4+34*u))
-                }
-                if let fork = Level.ice.forks.first(where: { $0.exit == z+50 }) {
-                    list.append(Mark(.reef, fork.goldX, fork.rockZ, Fork.radius-0.36))
-                } else if i > 0 {
-                    reefGate(&list,level:.ice,turn:i,from:from,lane:lane,
-                             gap:4.95-Double(i)*0.025,radius:1.35+Double(i%3)*0.12)
-                }
-            }
-            let side = i.isMultiple(of:2) ? 1.0 : -1.0
-            list.append(Mark(.headland, side*16, z+9, 3.2+Double(i%4)))
-            list.append(Mark(.headland, -side*19, z+42, 5))
-        }
-        return list.sorted { $0.z < $1.z }
-    }()
 
-    // A voyage keeps its course and the corresponding layout together.
-    let level: Level
-    init(level: Level = .coast) { self.level = level }
+    let layout: CourseLayout
+    let marks: [Mark]
+    var level: Level { layout.level }
+    var variant: Int { layout.variant }
+    var forks: [Fork] { layout.forks }
+    var wakes: [Wake] { layout.wakes }
+    init(level: Level = .coast, variant: Int = 0) {
+        layout = CourseLayout(level,variant:variant)
+        marks = Self.expedition(layout)
+    }
     var night = false, newBestTime = false
     var board = Legend.classic
     var peril = PerilRun()
@@ -238,7 +168,6 @@ struct Voyage {
     var ghost: GhostPose?
     var split: Double?
     var stamps = [Mission]()
-    var marks: [Mark] { Self.expeditions[level.rawValue-1] }
     var distance = 0.0, speed = 0.0, x = 0.0, target = 0.0, lateral = 0.0
     var altitude = 0.0, vertical = 0.0, time = 0.0
     var clearance = 0.0
@@ -369,10 +298,11 @@ struct Voyage {
         let t = seconds.truncatingRemainder(dividingBy: 2.4)
         return min(1, min(t, 2.4-t)/1.05)
     }
-    mutating func launch(_ power: Double, gear: Journal, pattern: Int? = nil) {
-        let layout = pattern ?? DisasterStrike.draw(level,after:self.pattern)
-        self = Voyage(level: level)
-        self.pattern = layout
+    mutating func launch(_ power: Double, gear: Journal, pattern: Int? = nil, variant: Int? = nil) {
+        let strikes = pattern ?? DisasterStrike.draw(level,after:self.pattern)
+        let course = variant ?? CourseLayout.draw(after:self.variant)
+        self = Voyage(level:level,variant:course)
+        self.pattern = strikes
         rig = gear
         board = gear.legend
         night = gear.collection.moonlight && gear.best(for:level) == Int(Self.goal)
@@ -457,7 +387,7 @@ struct Voyage {
             x = contact.x
             return wipeout(contact.strike.crash,at:contact.strike.z)
         }
-        // The animal crosses two metres beyond the first pad. Check its
+        // The animal crosses near the first pad of its wake. Check its
         // actual silhouette before crediting another step of wake riding.
         if let animal = activeWake, previous < animal.crossing, distance >= animal.crossing {
             if animal.touches(x, altitude:altitude) {
